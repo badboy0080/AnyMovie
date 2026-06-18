@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IdiomsOps · 墨韵纸宣 · UI 原型</title>
+  <meta name="description" content="IdiomsOps 成语短视频流水线 — 墨韵纸宣风格工作台 UI 原型" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23f5f0e8' width='100' height='100'/><text x='50' y='68' text-anchor='middle' font-size='52' fill='%23c23a2b' font-family='serif'>成</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* 方向 B · 墨韵纸宣 */
+    :root,
+    [data-theme="paper"] {
+      --background: #f5f0e8;
+      --foreground: #1a1612;
+      --card: #faf7f2;
+      --muted: #e8e0d4;
+      --muted-foreground: #6b635a;
+      --border: #d4cbc0;
+      --primary: #c23a2b;
+      --primary-hover: #a82f22;
+      --primary-soft: rgba(194, 58, 43, 0.1);
+      --ring: #c23a2b;
+      --ink: var(--foreground);
+      --ink-soft: var(--muted-foreground);
+      --paper: var(--background);
+      --paper-2: var(--card);
+      --paper-3: var(--muted);
+      --amber: var(--primary);
+      --amber-hover: var(--primary-hover);
+      --amber-soft: var(--primary-soft);
+      --stage-active: var(--primary);
+      --stage-done: #3d3832;
+      --review-ai: var(--primary);
+      --gate: #92400e;
+      --danger: #991b1b;
+      --danger-soft: rgba(153, 27, 27, 0.08);
+      --stale: #92400e;
+      --radius-sm: 2px;
+      --radius-md: 3px;
+      --radius-lg: 4px;
+      --shadow-1: 0 1px 3px rgba(26, 22, 18, 0.06);
+      --shadow-2: 0 4px 18px rgba(26, 22, 18, 0.08);
+      --shadow-3: 0 12px 36px rgba(26, 22, 18, 0.1);
+      --paper-texture: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+      --font-display: "Noto Serif SC", "Source Han Serif SC", serif;
+      --font-ui: "Noto Sans SC", "PingFang SC", sans-serif;
+      --font-mono: "Courier New", monospace;
+      --sidebar-w: 248px;
+      --header-h: 56px;
+    }
+
+    [data-theme="yedu"] {
+      --background: #1a1612;
+      --foreground: #f0ebe0;
+      --card: #242019;
+      --muted: #3d3832;
+      --muted-foreground: #a89f92;
+      --border: #4a443c;
+      --primary: #d45444;
+      --primary-hover: #c23a2b;
+      --primary-soft: rgba(212, 84, 68, 0.12);
+      --ink: var(--foreground);
+      --ink-soft: var(--muted-foreground);
+      --paper: var(--background);
+      --paper-2: var(--card);
+      --paper-3: var(--muted);
+      --stage-done: #a89f92;
+      --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.25);
+      --shadow-2: 0 4px 18px rgba(0, 0, 0, 0.35);
+      --shadow-3: 0 12px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-ui);
+      background:
+        linear-gradient(180deg, color-mix(in srgb, var(--paper) 92%, #fff) 0%, var(--paper) 40%),
+        var(--paper);
+      color: var(--ink);
+      line-height: 1.6;
+      min-height: 100dvh;
+      text-wrap: pretty;
+      font-variant-numeric: tabular-nums;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1000;
+      opacity: 0.045;
+      background-image: var(--paper-texture);
+      background-size: 200px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 12px;
+      z-index: 300;
+      padding: 10px 16px;
+      background: var(--primary);
+      color: #faf7f2;
+      font-weight: 600;
+      font-size: 0.875rem;
+      border-radius: var(--radius-sm);
+    }
+    .skip-link:focus {
+      left: 12px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    button:focus:not(:focus-visible),
+    .nav-item:focus:not(:focus-visible) { outline: none; }
+
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    a { color: inherit; text-decoration: none; }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) 1fr;
+      min-height: 100dvh;
+    }
+
+    .sidebar {
+      background: var(--paper-2);
+      border-right: 1px solid var(--border);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+    }
+
+    .brand {
+      padding: 8px 12px 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-seal {
+      font-family: var(--font-display);
+      width: 2.25rem;
+      height: 2.25rem;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--primary);
+      color: var(--primary);
+      font-size: 1.125rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .brand-mark {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--ink-soft);
+      margin-top: 4px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      color: var(--ink-soft);
+      transition: background 0.22s ease, color 0.22s ease, transform 0.15s ease;
+      font-size: 0.9375rem;
+      font-weight: 500;
+    }
+    .nav-item:hover { background: var(--paper-3); color: var(--ink); }
+    .nav-item:active { transform: scale(0.98); }
+    .nav-item.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+    .nav-glyph {
+      font-family: var(--font-display);
+      font-size: 0.8125rem;
+      width: 1.625rem;
+      height: 1.625rem;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--ink-soft);
+      flex-shrink: 0;
+    }
+    .nav-item.active .nav-glyph {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: rgba(194, 58, 43, 0.06);
+    }
+    .review-glyph {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      color: var(--primary);
+      line-height: 1;
+    }
+    .badge-v2 {
+      margin-left: auto;
+      font-size: 0.625rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--paper-3);
+      color: var(--ink-soft);
+      text-transform: lowercase;
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 12px;
+      font-size: 0.75rem;
+      color: var(--ink-soft);
+      border-top: 1px solid var(--paper-3);
+    }
+
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: var(--header-h);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      background: color-mix(in srgb, var(--paper-2) 85%, transparent);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .topbar-title {
+      font-family: var(--font-display);
+      font-size: 1.125rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .topbar-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 0.8125rem;
+      color: var(--ink-soft);
+    }
+    .cost-chip {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--paper-2);
+      border: 1px solid var(--border);
+    }
+
+    .content {
+      padding: 36px 32px 48px;
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+    }
+    .view { display: none; animation: fadeIn 0.35s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      gap: 16px;
+    }
+    .page-header h1 {
+      font-family: var(--font-display);
+      font-size: clamp(1.875rem, 3.5vw, 2.5rem);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: 0.06em;
+      text-wrap: balance;
+    }
+    .page-header p {
+      color: var(--ink-soft);
+      margin-top: 8px;
+      max-width: 42ch;
+      line-height: 1.65;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 0.875rem;
+      transition: transform 0.15s ease, background 0.22s ease, box-shadow 0.22s ease, color 0.22s ease;
+    }
+    .btn:active { transform: scale(0.98) translateY(1px); }
+    .btn-primary {
+      background: var(--primary);
+      color: #faf7f2;
+      font-weight: 600;
+      box-shadow: var(--shadow-1);
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      box-shadow: var(--shadow-2);
+      transform: translateY(-1px);
+    }
+    .btn-primary:active { transform: scale(0.98) translateY(0); }
+    .btn-secondary {
+      background: var(--paper-2);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+    .btn-secondary:hover {
+      background: var(--paper-3);
+      border-color: color-mix(in srgb, var(--primary) 25%, var(--border));
+    }
+    .btn-ghost { color: var(--ink-soft); }
+    .btn-ghost:hover { color: var(--ink); background: var(--paper-2); }
+    .btn-success { background: var(--ink); color: var(--paper-2); }
+    .btn-success:hover { background: color-mix(in srgb, var(--ink) 88%, var(--primary)); }
+    .btn-sm { padding: 6px 12px; font-size: 0.8125rem; }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .icon-inline-sm { display: none; }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .panel-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .project-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 24px;
+    }
+    .project-card {
+      background: var(--paper-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-1);
+      transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      animation: cardIn 0.45s ease backwards;
+    }
+    .project-card:nth-child(1) { animation-delay: 0.04s; }
+    .project-card:nth-child(2) { animation-delay: 0.1s; }
+    .project-card:nth-child(3) { animation-delay: 0.16s; }
+    .project-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-2);
+      border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+    }
+    .project-thumb {
+      aspect-ratio: 9 / 16;
+      max-height: 200px;
+      background:
+        linear-gradient(165deg, #ebe4d8 0%, #ddd4c6 45%, #cfc4b4 100%);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .project-thumb::before {
+      content: "";
+      position: absolute;
+      inset: 12px;
+      border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+      pointer-events: none;
+    }
+    .project-thumb.ratio-169 { aspect-ratio: 16 / 9; max-height: none; }
+    .project-thumb-text {
+      font-family: var(--font-display);
+      font-size: 1.625rem;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: 0.12em;
+      position: relative;
+      z-index: 1;
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+    }
+    .project-thumb.ratio-169 .project-thumb-text {
+      writing-mode: horizontal-tb;
+      letter-spacing: 0.2em;
+    }
+    .stage-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 2;
+      font-family: var(--font-ui);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      color: var(--ink-soft);
+      background: color-mix(in srgb, var(--paper-2) 90%, transparent);
+      border: 1px solid var(--border);
+      letter-spacing: 0.04em;
+    }
+    .project-body {
+      padding: 16px 18px 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .project-title {
+      font-family: var(--font-display);
+      font-size: 1.125rem;
+      font-weight: 600;
+    }
+    .project-meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 0.8125rem;
+      color: var(--ink-soft);
+    }
+    .progress-bar {
+      height: 3px;
+      background: var(--paper-3);
+      border-radius: var(--radius-sm);
+      margin-top: 14px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: var(--radius-sm);
+      background: var(--primary);
+      transition: width 0.4s ease;
+    }
+
+    .project-card.is-static {
+      cursor: default;
+      animation: none;
+    }
+    .project-card.is-static:hover {
+      transform: none;
+      box-shadow: var(--shadow-1);
+      border-color: transparent;
+    }
+    .project-thumb-text-sm { font-size: 1rem; }
+
+    /* Stage stepper */
+    .stage-stepper {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-bottom: 28px;
+      padding: 18px 22px;
+      background: var(--paper-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow-x: auto;
+    }
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      cursor: pointer;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      transition: background 0.2s;
+    }
+    .step:hover { background: var(--paper-3); }
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-display);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      color: var(--ink-soft);
+      background: var(--paper);
+    }
+    .step.active .step-num {
+      background: var(--primary);
+      color: #faf7f2;
+      border-color: var(--primary);
+    }
+    .step.done .step-num {
+      background: var(--stage-done);
+      color: #faf7f2;
+      border-color: var(--stage-done);
+    }
+    .step-label { font-family: var(--font-display); font-size: 0.875rem; font-weight: 600; white-space: nowrap; letter-spacing: 0.04em; }
+    .step-sub { font-size: 0.6875rem; color: var(--ink-soft); font-weight: 400; }
+    .step-connector {
+      width: 32px;
+      height: 2px;
+      background: var(--paper-3);
+      flex-shrink: 0;
+    }
+
+    .workspace-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) {
+      .workspace-layout { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--paper-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+    .panel-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--paper-3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .panel-head h3 {
+      font-size: 0.9375rem;
+      font-weight: 600;
+    }
+    .panel-body { padding: 20px; }
+
+    .scene-list { display: flex; flex-direction: column; gap: 16px; }
+    .scene-card {
+      border: 1px solid var(--paper-3);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      background: var(--paper);
+      transition: border-color 0.2s;
+    }
+    .scene-card:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
+    .scene-card.stale { border-color: var(--stale); background: rgba(146, 64, 14, 0.04); }
+    .scene-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .scene-index {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .status-tag {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+    }
+    .status-ready { background: var(--primary-soft); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent); }
+    .status-generating { background: var(--muted); color: var(--ink-soft); border: 1px solid var(--border); }
+    .status-stale { background: rgba(146, 64, 14, 0.08); color: var(--stale); border: 1px solid color-mix(in srgb, var(--stale) 25%, transparent); }
+    .status-failed { background: var(--danger-soft); color: var(--danger); }
+
+    .scene-narration {
+      font-family: var(--font-display);
+      font-size: 0.9375rem;
+      line-height: 1.85;
+      margin-bottom: 12px;
+    }
+    .scene-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      font-size: 0.8125rem;
+    }
+    .field-label { color: var(--ink-soft); margin-bottom: 4px; }
+    .field-value {
+      padding: 8px 10px;
+      background: var(--paper-2);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--paper-3);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    .image-card {
+      border: 1px solid var(--paper-3);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--paper);
+    }
+    .image-placeholder {
+      aspect-ratio: 9 / 16;
+      background: linear-gradient(160deg, var(--paper-3), var(--paper-2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      color: var(--ink-soft);
+      position: relative;
+    }
+    .image-placeholder.generating::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .image-card-foot { padding: 12px; }
+    .image-card-foot .scene-index { display: block; margin-bottom: 8px; }
+
+    .video-row {
+      display: grid;
+      grid-template-columns: 120px 1fr auto;
+      gap: 16px;
+      align-items: center;
+      padding: 16px;
+      border: 1px solid var(--paper-3);
+      border-radius: var(--radius-md);
+      margin-bottom: 12px;
+      background: var(--paper);
+    }
+    .video-thumb {
+      aspect-ratio: 9 / 16;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(145deg, #ddd4c6, #b8afa3);
+      display: grid;
+      place-items: center;
+      font-size: 0.6875rem;
+      color: var(--ink-soft);
+      border: 1px solid var(--border);
+    }
+    .video-thumb-pending {
+      background: var(--paper-3);
+      color: var(--ink-soft);
+    }
+    .video-meta h4 { font-size: 0.875rem; margin-bottom: 6px; }
+    .video-meta p { font-size: 0.8125rem; color: var(--ink-soft); }
+
+    .ai-review {
+      border-left: 3px solid var(--primary);
+    }
+    .ai-review .panel-head {
+      background: var(--primary-soft);
+    }
+    .verdict {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 12px;
+    }
+    .verdict-pass { background: var(--primary-soft); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent); }
+    .verdict-redo { background: rgba(146, 64, 14, 0.08); color: var(--gate); border: 1px solid color-mix(in srgb, var(--gate) 20%, transparent); }
+    .issue-list {
+      list-style: none;
+      font-size: 0.8125rem;
+      color: var(--ink-soft);
+    }
+    .issue-list li {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--paper-3);
+    }
+    .issue-list li:last-child { border-bottom: none; }
+
+    .compose-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) { .compose-grid { grid-template-columns: 1fr; } }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .form-group select,
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--paper);
+      color: var(--ink);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .form-group select:focus,
+    .form-group input:focus,
+    .form-group textarea:focus {
+      border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+      box-shadow: 0 0 0 3px var(--primary-soft);
+      outline: none;
+    }
+
+    .preview-player {
+      aspect-ratio: 9 / 16;
+      max-height: 420px;
+      margin: 0 auto;
+      background: #2a2520;
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: rgba(240, 235, 224, 0.65);
+      position: relative;
+      border: 1px solid var(--border);
+    }
+    .preview-player .play-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius-sm);
+      background: rgba(194, 58, 43, 0.15);
+      border: 1px solid rgba(194, 58, 43, 0.45);
+      display: grid;
+      place-items: center;
+      margin-bottom: 12px;
+      color: #d45444;
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      transition: transform 0.22s ease, background 0.22s ease;
+    }
+    .preview-player .play-btn:hover {
+      transform: scale(1.04);
+      background: rgba(194, 58, 43, 0.25);
+    }
+    .ai-watermark {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      font-size: 0.625rem;
+      padding: 4px 8px;
+      background: rgba(0,0,0,0.5);
+      border-radius: 4px;
+      color: rgba(255,255,255,0.8);
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--paper-3);
+    }
+    th {
+      font-size: 0.75rem;
+      letter-spacing: 0.02em;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+    tr:hover td { background: var(--paper); }
+    .cap-tag {
+      font-size: 0.6875rem;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--paper-3);
+      margin-right: 4px;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(26, 22, 18, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 24px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--paper-2);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-3);
+      width: min(480px, 100%);
+      border: 1px solid var(--paper-3);
+      animation: modalIn 0.3s ease;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-head {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--paper-3);
+    }
+    .modal-head h2 {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+    }
+    .modal-body { padding: 24px; }
+    .modal-foot {
+      padding: 16px 24px;
+      border-top: 1px solid var(--paper-3);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .ratio-picker {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .ratio-option {
+      padding: 16px 12px;
+      border: 2px solid var(--paper-3);
+      border-radius: var(--radius-md);
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .ratio-option:hover { border-color: var(--amber); }
+    .ratio-option.selected {
+      border-color: var(--amber);
+      background: var(--amber-soft);
+    }
+    .ratio-icon {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .ratio-label { font-size: 0.75rem; color: var(--ink-soft); }
+
+    .v2-banner {
+      padding: 16px 20px;
+      background: var(--primary-soft);
+      border: 1px dashed color-mix(in srgb, var(--primary) 45%, transparent);
+      border-radius: var(--radius-md);
+      margin-bottom: 28px;
+      font-size: 0.875rem;
+      color: var(--ink-soft);
+      line-height: 1.6;
+    }
+
+    .form-hint {
+      font-size: 0.75rem;
+      color: var(--ink-soft);
+      margin-top: 6px;
+    }
+    .scene-actions {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+    }
+    .scene-field-full { grid-column: 1 / -1; }
+    .preview-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+      justify-content: center;
+    }
+    .compose-note {
+      font-size: 0.75rem;
+      color: var(--ink-soft);
+      line-height: 1.55;
+    }
+    .review-note {
+      font-size: 0.8125rem;
+      color: var(--ink-soft);
+      margin-bottom: 12px;
+    }
+    .review-detail-btn {
+      margin-top: 16px;
+      width: 100%;
+    }
+    .video-row-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .video-row-muted { opacity: 0.7; }
+    .status-inline { margin-top: 8px; display: inline-block; }
+    .image-btn-full { width: 100%; }
+    .stale-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+    }
+
+    /* Tweaks */
+    .tweaks-toggle {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-md);
+      background: var(--paper-2);
+      color: var(--primary);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-2);
+      z-index: 200;
+      transition: transform 0.2s ease;
+      font-family: var(--font-display);
+      font-size: 0.875rem;
+    }
+    .tweaks-toggle:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-2);
+    }
+    .tweaks-panel {
+      position: fixed;
+      bottom: 84px;
+      right: 24px;
+      width: 260px;
+      background: var(--paper-2);
+      border: 1px solid var(--paper-3);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-3);
+      padding: 16px;
+      z-index: 200;
+      display: none;
+    }
+    .tweaks-panel.open { display: block; }
+    .tweaks-panel h4 {
+      font-size: 0.8125rem;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--paper-3);
+    }
+    .tweak-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 0.8125rem;
+    }
+    .tweak-row select { width: 120px; padding: 6px; border-radius: 6px; border: 1px solid var(--paper-3); background: var(--paper); }
+
+    .batch-progress {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--ink-soft);
+      padding: 8px 12px;
+      background: var(--paper);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--paper-3);
+    }
+  </style>
+</head>
+<body data-theme="paper">
+  <a class="skip-link" href="#main-content">跳到主内容</a>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-row">
+          <div class="brand-seal">成</div>
+          <div>
+            <div class="brand-mark">IdiomsOps</div>
+            <div class="brand-sub">成语短视频 · 分镜流水线</div>
+          </div>
+        </div>
+      </div>
+      <button class="nav-item active" data-nav="projects">
+        <span class="nav-glyph">项</span>
+        我的项目
+      </button>
+      <button class="nav-item" data-nav="models">
+        <span class="nav-glyph">模</span>
+        模型管理
+      </button>
+      <button class="nav-item" data-nav="library">
+        <span class="nav-glyph">材</span>
+        素材库
+        <span class="badge-v2">v2</span>
+      </button>
+      <div class="sidebar-foot">
+        方向 B · 墨韵纸宣<br />
+        2026-06-02
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-title" id="topbarTitle">我的项目</div>
+        <div class="topbar-meta">
+          <span class="cost-chip" id="globalCost" hidden>累计 ¥12.40 · 45,280 tokens</span>
+          <button class="btn btn-ghost btn-sm" id="backToList" hidden>← 返回列表</button>
+        </div>
+      </header>
+
+      <div class="content" id="main-content">
+        <!-- 项目列表 -->
+        <section class="view active" id="view-projects">
+          <div class="page-header">
+            <div>
+              <h1>作品库</h1>
+              <p>每个成语一个项目，分阶段评审、随时续做。成片时长由视频片段累加决定。</p>
+            </div>
+            <button class="btn btn-primary" id="openNewProject">新建项目</button>
+          </div>
+          <div class="project-grid" id="projectGrid"></div>
+        </section>
+
+        <!-- 工作台 -->
+        <section class="view" id="view-workspace">
+          <div class="page-header">
+            <div>
+              <h1 id="workspaceTitle">破釜沉舟</h1>
+              <p id="workspaceSub">当前阶段：图生视频 · 竖屏 9:16</p>
+            </div>
+            <div class="header-actions">
+              <span class="cost-chip">本项目 ¥12.40 · 45,280 tokens</span>
+              <button class="btn btn-secondary btn-sm" id="rollbackStage">回退上一阶段</button>
+            </div>
+          </div>
+
+          <div class="stage-stepper" id="stageStepper"></div>
+
+          <div class="workspace-layout">
+            <div class="workspace-main">
+              <div id="stageContent"></div>
+            </div>
+            <aside class="panel ai-review" id="aiReviewPanel">
+              <div class="panel-head">
+                <h3 class="panel-title-row"><span class="review-glyph">审</span> 审核意见</h3>
+                <span class="badge-v2">v2 预览</span>
+              </div>
+              <div class="panel-body" id="aiReviewBody"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 模型管理 -->
+        <section class="view" id="view-models">
+          <div class="page-header">
+            <div>
+              <h1>模型管理</h1>
+              <p>为 LLM、文生图、图生视频、TTS 配置 API。未配置时对应生成按钮将禁用。</p>
+            </div>
+            <button class="btn btn-primary">添加模型</button>
+          </div>
+          <div class="panel">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>名称</th>
+                    <th>能力</th>
+                    <th>Provider</th>
+                    <th>Model ID</th>
+                    <th>默认</th>
+                    <th>状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>DeepSeek 文案</strong></td>
+                    <td><span class="cap-tag">LLM</span></td>
+                    <td>DeepSeek</td>
+                    <td><code>deepseek-chat</code></td>
+                    <td>文案默认</td>
+                    <td><span class="status-tag status-ready">已启用</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>通义万相</strong></td>
+                    <td><span class="cap-tag">文生图</span></td>
+                    <td>阿里</td>
+                    <td><code>wanx-v1</code></td>
+                    <td>图片默认</td>
+                    <td><span class="status-tag status-ready">已启用</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>可灵图生视频</strong></td>
+                    <td><span class="cap-tag">图生视频</span></td>
+                    <td>可灵</td>
+                    <td><code>kling-v1</code></td>
+                    <td>视频默认</td>
+                    <td><span class="status-tag status-ready">已启用</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>MiniMax TTS</strong></td>
+                    <td><span class="cap-tag">TTS</span></td>
+                    <td>MiniMax</td>
+                    <td><code>speech-01</code></td>
+                    <td>配音默认</td>
+                    <td><span class="status-tag status-generating">待配置</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 素材库 v2 -->
+        <section class="view" id="view-library">
+          <div class="v2-banner">
+            素材库为 v2.0 功能（跨项目人物/场景一致性）。此处为占位预览，展示未来页面结构。
+          </div>
+          <div class="page-header">
+            <div>
+              <h1>素材库</h1>
+              <p>人物参考图、场景描述、固定提示词片段，注入到文生图保证一致性。</p>
+            </div>
+            <button class="btn btn-primary" disabled>+ 新建素材</button>
+          </div>
+          <div class="project-grid">
+            <div class="project-card is-static">
+              <div class="project-thumb ratio-169"><span class="project-thumb-text project-thumb-text-sm">[参考图]</span></div>
+              <div class="project-body">
+                <div class="project-title">项羽 · 主角</div>
+                <div class="project-meta"><span>人物</span><span>3 张参考图</span></div>
+              </div>
+            </div>
+            <div class="project-card is-static">
+              <div class="project-thumb ratio-169"><span class="project-thumb-text project-thumb-text-sm">[场景]</span></div>
+              <div class="project-body">
+                <div class="project-title">巨鹿战场</div>
+                <div class="project-meta"><span>场景</span><span>固定提示词块</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新建项目 -->
+  <div class="modal-overlay" id="newProjectModal">
+    <div class="modal">
+      <div class="modal-head"><h2>新建项目</h2></div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="idiomInput">成语</label>
+          <input type="text" id="idiomInput" placeholder="例如：破釜沉舟" value="卧薪尝胆" />
+          <p class="form-hint">非空校验；疑似非成语时会提示确认</p>
+        </div>
+        <div class="form-group">
+          <label>画面比例（不设目标时长）</label>
+          <div class="ratio-picker">
+            <div class="ratio-option selected" data-ratio="9:16">
+              <div class="ratio-icon">9:16</div>
+              <div class="ratio-label">抖音 / 小红书</div>
+            </div>
+            <div class="ratio-option" data-ratio="16:9">
+              <div class="ratio-icon">16:9</div>
+              <div class="ratio-label">B站横屏</div>
+            </div>
+            <div class="ratio-option" data-ratio="1:1">
+              <div class="ratio-icon">1:1</div>
+              <div class="ratio-label">方形</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" id="closeModal">取消</button>
+        <button class="btn btn-primary" id="createProject">创建并进入工作台</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="tweaks-toggle" id="tweaksToggle" title="演示面板">调</button>
+  <div class="tweaks-panel" id="tweaksPanel">
+    <h4>演示面板</h4>
+    <div class="tweak-row">
+      <span>主题</span>
+      <select id="themeSelect">
+        <option value="paper" selected>纸宣 · 日间</option>
+        <option value="yedu">夜读 · 深色</option>
+      </select>
+    </div>
+    <div class="tweak-row">
+      <span>工作台阶段</span>
+      <select id="stageSelect">
+        <option value="0">① 文案分镜</option>
+        <option value="1">② 文生图</option>
+        <option value="2" selected>③ 图生视频</option>
+        <option value="3">④ 合成</option>
+      </select>
+    </div>
+    <div class="tweak-row">
+      <span>演示项目</span>
+      <select id="demoProject">
+        <option value="0">破釜沉舟</option>
+        <option value="1">卧薪尝胆</option>
+        <option value="2">画龙点睛</option>
+      </select>
+    </div>
+  </div>
+
+  <script>
+    const STAGES = [
+      { key: "draft_script", label: "文案分镜", sub: "旁白 + 分镜" },
+      { key: "images", label: "文生图", sub: "分镜画面" },
+      { key: "videos", label: "图生视频", sub: "片段 + 运镜" },
+      { key: "composing", label: "合成", sub: "配音字幕 BGM" },
+      { key: "done", label: "成片", sub: "预览下载" }
+    ];
+
+    const PROJECTS = [
+      {
+        id: "p1",
+        idiom: "破釜沉舟",
+        ratio: "9:16",
+        stageIndex: 2,
+        progress: 65,
+        updated: "2 小时前",
+        scenes: 6
+      },
+      {
+        id: "p2",
+        idiom: "卧薪尝胆",
+        ratio: "9:16",
+        stageIndex: 1,
+        progress: 40,
+        updated: "昨天",
+        scenes: 5
+      },
+      {
+        id: "p3",
+        idiom: "画龙点睛",
+        ratio: "16:9",
+        stageIndex: 4,
+        progress: 100,
+        updated: "3 天前",
+        scenes: 4
+      }
+    ];
+
+    let currentProject = PROJECTS[0];
+    let currentStageView = 2;
+    let selectedRatio = "9:16";
+
+    function renderProjects() {
+      const grid = document.getElementById("projectGrid");
+      grid.innerHTML = PROJECTS.map((p, i) => {
+        const stage = STAGES[p.stageIndex];
+        return `
+          <article class="project-card" data-project="${i}">
+            <div class="project-thumb ${p.ratio === "16:9" ? "ratio-169" : ""}">
+              <span class="stage-pill">${stage.label}</span>
+              <span class="project-thumb-text">${p.idiom}</span>
+            </div>
+            <div class="project-body">
+              <div class="project-title">${p.idiom}</div>
+              <div class="project-meta">
+                <span>${p.ratio} · ${p.scenes} 个分镜</span>
+                <span>${p.updated}</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width:${p.progress}%"></div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".project-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          currentProject = PROJECTS[Number(card.dataset.project)];
+          currentStageView = Math.min(currentProject.stageIndex, 3);
+          openWorkspace();
+        });
+      });
+    }
+
+    function renderStepper() {
+      const el = document.getElementById("stageStepper");
+      const parts = STAGES.slice(0, 4).map((s, i) => {
+        const active = i === currentStageView;
+        const done = i < currentProject.stageIndex;
+        const cls = active ? "active" : done ? "done" : "";
+        return `
+          <div class="step ${cls}" data-step="${i}">
+            <div class="step-num">${i + 1}</div>
+            <div>
+              <div class="step-label">${s.label}</div>
+              <div class="step-sub">${s.sub}</div>
+            </div>
+          </div>
+          ${i < 3 ? '<div class="step-connector"></div>' : ""}
+        `;
+      }).join("");
+      el.innerHTML = parts;
+      el.querySelectorAll(".step").forEach((step) => {
+        step.addEventListener("click", () => {
+          currentStageView = Number(step.dataset.step);
+          renderStepper();
+          renderStageContent();
+          renderAiReview();
+        });
+      });
+    }
+
+    function renderStageContent() {
+      const el = document.getElementById("stageContent");
+      const views = [
+        renderScriptStage(),
+        renderImagesStage(),
+        renderVideosStage(),
+        renderComposeStage()
+      ];
+      el.innerHTML = views[currentStageView];
+    }
+
+    function renderScriptStage() {
+      return `
+        <div class="toolbar">
+          <button class="btn btn-primary btn-sm">提要求重写</button>
+          <button class="btn btn-secondary btn-sm">添加分镜</button>
+          <button class="btn btn-success btn-sm">通过 · 进入文生图</button>
+        </div>
+        <div class="scene-list">
+          ${[1, 2, 3].map((n) => `
+            <div class="scene-card">
+              <div class="scene-head">
+                <span class="scene-index">分镜 ${String(n).padStart(2, "0")}</span>
+                <span class="status-tag status-ready">ready</span>
+              </div>
+              <p class="scene-narration">${n === 1 ? "公元前207年，项羽率军渡过漳河，下令把锅砸沉、把船凿漏——破釜沉舟，只留一条退路：胜利。" : n === 2 ? "士兵们看着燃烧的营火，知道已无退路，士气如虹。" : "巨鹿之战，项羽以少胜多，这一战改写了历史。"}</p>
+              <div class="scene-fields">
+                <div><div class="field-label">运镜预设</div><div class="field-value">推镜头 · 慢</div></div>
+                <div><div class="field-label">图生视频模式</div><div class="field-value">单图模式</div></div>
+                <div style="grid-column:1/-1"><div class="field-label">画面提示词</div><div class="field-value">古代战场，项羽立于船头，江面晨雾，电影质感...</div></div>
+              </div>
+              <div class="scene-actions">
+                <button class="btn btn-ghost btn-sm">编辑</button>
+                <button class="btn btn-ghost btn-sm">删除</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderImagesStage() {
+      return `
+        <div class="toolbar">
+          <button class="btn btn-primary btn-sm">批量生成全部</button>
+          <span class="batch-progress">进度 5 / 6</span>
+          <button class="btn btn-success btn-sm">通过 · 进入图生视频</button>
+        </div>
+        <div class="image-grid">
+          ${[1, 2, 3, 4, 5, 6].map((n) => {
+            const stale = n === 3;
+            const gen = n === 6;
+            return `
+              <div class="image-card">
+                <div class="image-placeholder ${gen ? "generating" : ""}">
+                  ${gen ? "生成中…" : `[分镜 ${n} 预览图]`}
+                  ${stale ? '<span class="status-tag status-stale stale-badge">stale</span>' : ""}
+                </div>
+                <div class="image-card-foot">
+                  <span class="scene-index">分镜 ${String(n).padStart(2, "0")}</span>
+                  <button class="btn btn-secondary btn-sm image-btn-full" ${gen ? "disabled" : ""}>${gen ? "生成中" : "重新生成"}</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderVideosStage() {
+      return `
+        <div class="toolbar">
+          <button class="btn btn-primary btn-sm">批量生成全部</button>
+          <span class="batch-progress">进度 4 / 6 · 预估 ¥3.20</span>
+          <button class="btn btn-success btn-sm">通过 · 进入合成</button>
+        </div>
+        ${[1, 2, 3, 4].map((n) => `
+          <div class="video-row">
+            <div class="video-thumb">5.2s</div>
+            <div class="video-meta">
+              <h4>分镜 ${String(n).padStart(2, "0")} · 单图模式</h4>
+              <p>运镜：推镜头 · 慢 · 江面晨雾向前推进</p>
+              <span class="status-tag status-ready status-inline">ready · 5.2 秒</span>
+            </div>
+            <div class="video-row-actions">
+              <button class="btn btn-secondary btn-sm">改运镜</button>
+              <button class="btn btn-ghost btn-sm">重生成</button>
+            </div>
+          </div>
+        `).join("")}
+        <div class="video-row video-row-muted">
+          <div class="video-thumb video-thumb-pending">…</div>
+          <div class="video-meta">
+            <h4>分镜 05 · 生成中</h4>
+            <p>预计还需 2 分钟 · 可取消</p>
+            <span class="status-tag status-generating status-inline">generating</span>
+          </div>
+          <button class="btn btn-ghost btn-sm">取消</button>
+        </div>
+      `;
+    }
+
+    function renderComposeStage() {
+      return `
+        <div class="compose-grid">
+          <div class="panel">
+            <div class="panel-head"><h3 class="panel-title-row"><span class="review-glyph">合</span> 合成设置</h3></div>
+            <div class="panel-body">
+              <div class="form-group">
+                <label>配音音色</label>
+                <select><option>男声 · 讲述型</option><option>女声 · 温暖</option></select>
+              </div>
+              <div class="form-group">
+                <label>背景音乐</label>
+                <select><option>古风悬疑 · 内置库</option><option>上传自定义</option></select>
+              </div>
+              <div class="form-group">
+                <label>字幕样式</label>
+                <select><option>底部白字黑边</option><option>居中大字</option></select>
+              </div>
+              <div class="form-group">
+                <label>封面标题</label>
+                <input type="text" value="${currentProject.idiom}" />
+              </div>
+              <p class="compose-note">口播按各片段实际时长优化 · BGM 自动闪避 · 强制 AI 生成标识</p>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3 class="panel-title-row"><span class="review-glyph">片</span> 成片预览</h3></div>
+            <div class="panel-body">
+              <div class="preview-player">
+                <div class="play-btn">▶</div>
+                <span>最终合成结果 · 在线播放</span>
+                <span class="ai-watermark">AI 生成</span>
+              </div>
+              <div class="preview-actions">
+                <button class="btn btn-primary">下载 MP4</button>
+                <button class="btn btn-secondary">下载封面</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAiReview() {
+      const reviews = [
+        { verdict: "pass", text: "建议通过", issues: ["典故「破釜沉舟」与巨鹿之战关联准确", "分镜节奏适合 30–45 秒竖屏"] },
+        { verdict: "redo", text: "建议重做 1 项", issues: ["分镜 03 人物手指细节异常", "分镜 03 与 02 人物服饰不一致"] },
+        { verdict: "pass", text: "建议通过", issues: ["运镜与 5.2s 时长匹配", "无明显闪烁"] },
+        { verdict: "pass", text: "建议通过", issues: ["音画对齐良好", "字幕未遮挡平台安全区"] }
+      ];
+      const r = reviews[currentStageView];
+      document.getElementById("aiReviewBody").innerHTML = `
+        <div class="verdict ${r.verdict === "pass" ? "verdict-pass" : "verdict-redo"}">${r.text}</div>
+        <p class="review-note">仅供参考，最终由你决定 pass / 重做</p>
+        <ul class="issue-list">
+          ${r.issues.map((i) => `<li>${i}</li>`).join("")}
+        </ul>
+        <button class="btn btn-ghost btn-sm review-detail-btn">查看审核详情</button>
+      `;
+    }
+
+    function openWorkspace() {
+      document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+      document.getElementById("view-workspace").classList.add("active");
+      document.getElementById("topbarTitle").textContent = "项目工作台";
+      document.getElementById("globalCost").hidden = false;
+      document.getElementById("backToList").hidden = false;
+      document.getElementById("workspaceTitle").textContent = currentProject.idiom;
+      document.getElementById("workspaceSub").textContent =
+        `当前阶段：${STAGES[currentProject.stageIndex].label} · ${currentProject.ratio === "9:16" ? "竖屏 9:16" : currentProject.ratio}`;
+      renderStepper();
+      renderStageContent();
+      renderAiReview();
+    }
+
+    function showView(name) {
+      document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+      document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+      const titles = { projects: "我的项目", models: "模型管理", library: "素材库" };
+      if (name === "workspace") return;
+      document.getElementById(`view-${name}`).classList.add("active");
+      document.querySelector(`[data-nav="${name}"]`).classList.add("active");
+      document.getElementById("topbarTitle").textContent = titles[name];
+      document.getElementById("globalCost").hidden = true;
+      document.getElementById("backToList").hidden = true;
+    }
+
+    document.querySelectorAll(".nav-item").forEach((item) => {
+      item.addEventListener("click", () => showView(item.dataset.nav));
+    });
+
+    document.getElementById("openNewProject").addEventListener("click", () => {
+      document.getElementById("newProjectModal").classList.add("open");
+    });
+    document.getElementById("closeModal").addEventListener("click", () => {
+      document.getElementById("newProjectModal").classList.remove("open");
+    });
+    document.getElementById("createProject").addEventListener("click", () => {
+      const idiom = document.getElementById("idiomInput").value.trim() || "新成语";
+      currentProject = {
+        id: "new",
+        idiom,
+        ratio: selectedRatio,
+        stageIndex: 0,
+        progress: 10,
+        updated: "刚刚",
+        scenes: 0
+      };
+      currentStageView = 0;
+      document.getElementById("newProjectModal").classList.remove("open");
+      document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+      openWorkspace();
+    });
+
+    document.querySelectorAll(".ratio-option").forEach((opt) => {
+      opt.addEventListener("click", () => {
+        document.querySelectorAll(".ratio-option").forEach((o) => o.classList.remove("selected"));
+        opt.classList.add("selected");
+        selectedRatio = opt.dataset.ratio;
+      });
+    });
+
+    document.getElementById("backToList").addEventListener("click", () => {
+      document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+      document.querySelector('[data-nav="projects"]').classList.add("active");
+      document.getElementById("view-workspace").classList.remove("active");
+      document.getElementById("view-projects").classList.add("active");
+      document.getElementById("topbarTitle").textContent = "我的项目";
+      document.getElementById("globalCost").hidden = true;
+      document.getElementById("backToList").hidden = true;
+    });
+
+    document.getElementById("tweaksToggle").addEventListener("click", () => {
+      document.getElementById("tweaksPanel").classList.toggle("open");
+    });
+    document.getElementById("themeSelect").addEventListener("change", (e) => {
+      document.body.dataset.theme = e.target.value;
+    });
+    document.getElementById("stageSelect").addEventListener("change", (e) => {
+      currentStageView = Number(e.target.value);
+      renderStepper();
+      renderStageContent();
+      renderAiReview();
+      if (document.getElementById("view-workspace").classList.contains("active")) openWorkspace();
+    });
+    document.getElementById("demoProject").addEventListener("change", (e) => {
+      currentProject = PROJECTS[Number(e.target.value)];
+      currentStageView = Math.min(currentProject.stageIndex, 3);
+      if (document.getElementById("view-workspace").classList.contains("active")) openWorkspace();
+    });
+
+    renderProjects();
+  </script>
+</body>
+</html>

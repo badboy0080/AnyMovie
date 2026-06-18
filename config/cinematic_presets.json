@@ -1,0 +1,178 @@
+{
+  "director_languages": [
+    {
+      "id": "warm_story",
+      "name": "温情生活",
+      "description": "克制、自然、贴近角色，适合亲情、成长和轻喜剧。",
+      "prompt": "温情生活化镜头语言，节奏平稳，重视角色反应和细微情绪。"
+    },
+    {
+      "id": "pressure_suspense",
+      "name": "压迫悬疑",
+      "description": "低角度、慢推近、阴影压迫，适合危机和反转。",
+      "prompt": "压迫悬疑镜头语言，构图紧张，光影有压迫感，慢速推进制造不安。"
+    },
+    {
+      "id": "epic_blocking",
+      "name": "史诗调度",
+      "description": "大场面、层次调度、空间关系清楚，适合历史和战争题材。",
+      "prompt": "史诗调度镜头语言，空间层次清楚，人物站位有仪式感和规模感。"
+    },
+    {
+      "id": "comic_timing",
+      "name": "喜剧节奏",
+      "description": "反应镜头、停顿、突然切换，适合短剧笑点。",
+      "prompt": "喜剧节奏镜头语言，强调反应、停顿和意外转折，镜头节奏轻快。"
+    },
+    {
+      "id": "poetic_empty",
+      "name": "诗意留白",
+      "description": "空镜、慢动作、情绪留白，适合抒情和寓意表达。",
+      "prompt": "诗意留白镜头语言，留出环境和沉默，动作克制，情绪含蓄。"
+    }
+  ],
+  "framings": [
+    { "id": "close_up", "name": "特写 Close-up", "prompt": "浅景深、面部占画面 80%、眼神锐利、背景虚化、情绪聚焦", "category_hint": "人物情绪爆发、秘密揭晓前夕" },
+    { "id": "extreme_close_up", "name": "大特写 Extreme Close-up", "prompt": "仅保留眼睛、嘴唇、手指等细节、微表情、强压感、高反差光影", "category_hint": "紧张对峙、关键线索出现" },
+    { "id": "medium_close_up", "name": "中近景 Medium Close-up", "prompt": "胸部以上构图、人物与环境轻度关联、自然视线高度", "category_hint": "日常对白、关系升温时刻" },
+    { "id": "medium", "name": "中景 Medium Shot", "prompt": "半身构图、动作与表情并重、叙事平衡、空间关系清楚", "category_hint": "双人交流、剧情推进段落" },
+    { "id": "full_shot", "name": "全景 Full Shot", "prompt": "人物完整入镜、肢体语言明确、环境开始参与叙事", "category_hint": "出场亮相、行动准备阶段" },
+    { "id": "long_shot", "name": "远景 Long Shot", "prompt": "人物在环境中占比较小、空间感明显、氛围主导、留白丰富", "category_hint": "孤独行走、命运转折前铺垫" },
+    { "id": "extreme_long_shot", "name": "超远景 Extreme Long Shot", "prompt": "宏大场景、人物极小、建立世界观、电影感天线线", "category_hint": "开场立意、旅程开启、史诗氛围" },
+    { "id": "over_shoulder", "name": "过肩镜头 Over-the-Shoulder", "prompt": "前景肩部虚化、对话对象清晰、关系张力、主观代入", "category_hint": "谈判、审问、情感对峙" },
+    { "id": "pov", "name": "主观镜头 POV", "prompt": "第一人称视角、视线驱动、沉浸感强、轻微手持感", "category_hint": "追逐、发现线索、惊悚遭遇" },
+    { "id": "low_angle", "name": "低角度镜头 Low Angle", "prompt": "机位仰拍、人物更具压迫感与权威感、透视夸张", "category_hint": "反派登场、胜利瞬间、英雄塑造" },
+    { "id": "high_angle", "name": "高角度镜头 High Angle", "prompt": "俯拍、角色显得脆弱渺小、信息一览无余", "category_hint": "失败时刻、被围困、孤立无援" },
+    { "id": "birds_eye", "name": "鸟瞰镜头 Bird's-eye View", "prompt": "垂直俯视、图形化构图、调度、关系清晰、强调设计感", "category_hint": "群像调度、案发现场、空间展示" }
+  ],
+  "camera_moves": [
+    { "id": "locked", "name": "固定镜头", "prompt": "固定镜头，画面稳定，不移动", "category_hint": "静态画面、人物对话" },
+    { "id": "slow_push", "name": "缓慢推近", "prompt": "缓慢推近，逐步靠近主体", "category_hint": "情绪递进、关系升温" },
+    { "id": "slow_pull", "name": "缓慢拉远", "prompt": "缓慢拉远，逐步显露环境关系", "category_hint": "孤独收尾、关系疏远" },
+    { "id": "pan", "name": "横摇", "prompt": "缓慢横摇，揭示画面侧方的新信息", "category_hint": "场景介绍、角色对峙" },
+    { "id": "tracking", "name": "跟拍", "prompt": "跟拍主体，保持中景距离，移动平稳", "category_hint": "追逐、行动戏" },
+    { "id": "high_angle_move", "name": "俯拍", "prompt": "俯拍视角，强调空间关系和弱势感", "category_hint": "失败时刻、被围困" },
+    { "id": "low_angle_move", "name": "仰拍", "prompt": "仰拍视角，强调压迫感或威严感", "category_hint": "英雄出场、权力压制" },
+    { "id": "orbit", "name": "环绕", "prompt": "缓慢环绕主体，距离保持稳定", "category_hint": "告白时刻、心理波动" },
+    { "id": "dolly_push", "name": "推镜", "prompt": "镜头缓慢向前推进，聚焦主体，增强压迫与沉浸感", "category_hint": "人物觉醒、发现线索" },
+    { "id": "dolly_pull", "name": "拉镜", "prompt": "镜头平稳后拉，逐渐揭示环境与关系", "category_hint": "结尾揭晓、孤独收尾" },
+    { "id": "tilt", "name": "俯仰镜头", "prompt": "镜头垂直上仰或下俯，强化高低关系", "category_hint": "权力压制、情绪失落" },
+    { "id": "pan_move", "name": "摇镜", "prompt": "镜头水平摇动，跟随视线或展示空间", "category_hint": "场景介绍、角色对峙" },
+    { "id": "tracking_move", "name": "移镜", "prompt": "机位横向移动，保持主体并拓展空间", "category_hint": "人物出场、走位调度" },
+    { "id": "follow", "name": "跟镜", "prompt": "镜头持续跟随主体运动，制造临场感", "category_hint": "奔跑追逐、行动戏" },
+    { "id": "crane", "name": "升降镜头", "prompt": "机位上升或下降，形成空间层次变化", "category_hint": "气势建立、环境揭示" },
+    { "id": "orbit_full", "name": "环绕镜头", "prompt": "镜头围绕主体旋转运动，突出情绪张力", "category_hint": "告白时刻、心理波动" },
+    { "id": "zoom", "name": "变焦镜头", "prompt": "焦距连续变化，压缩或拉伸空间感", "category_hint": "惊讶反应、信息聚焦" },
+    { "id": "handheld", "name": "手持镜头", "prompt": "轻微晃动的纪实感画面，增强真实与紧张", "category_hint": "冲突现场、危机时刻" },
+    { "id": "aerial", "name": "航拍镜头", "prompt": "高空俯瞰大场景，建立宏大空间关系", "category_hint": "开场建景、转场过渡" },
+    { "id": "whip", "name": "甩镜", "prompt": "快速摆动形成动势与切快感", "category_hint": "激烈打斗、情绪爆发" },
+    { "id": "dolly_track", "name": "滑轨镜头", "prompt": "平滑直线位移，画面稳定细腻", "category_hint": "产品展示、空间介绍" },
+    { "id": "gimbal_track", "name": "稳定器跟拍", "prompt": "低抖动跟随移动，兼顾流畅与速度", "category_hint": "穿行场景、长镜头调度" },
+    { "id": "variable_speed", "name": "变速运镜", "prompt": "镜头运动速度由慢到快或由快到慢", "category_hint": "情绪递进、高潮铺垫" },
+    { "id": "foreground_block", "name": "前景遮挡运镜", "prompt": "利用前景掠过制造层次与转场感", "category_hint": "人物愈愈、空间切换" },
+    { "id": "fly_through", "name": "穿越运镜", "prompt": "镜头穿过门窗、人群或物体形成沉浸视角", "category_hint": "梦境进入、场景衔接" },
+    { "id": "low_dolly", "name": "低机位推进", "prompt": "贴近地面向前推进，强化力量与压迫", "category_hint": "英雄出场、危险逼近" },
+    { "id": "high_lookdown", "name": "高机位俯拍", "prompt": "从上向下观察人物，制造渺小与疏离感", "category_hint": "失败时刻、群像调度" },
+    { "id": "pov_shot", "name": "主观镜头", "prompt": "以角色视角移动拍摄，强化代入感", "category_hint": "第一视角、惊悚探索" },
+    { "id": "long_take", "name": "长镜头调度", "prompt": "长时间不停机配合复杂走位", "category_hint": "群戏表演、沉浸叙事" },
+    { "id": "dutch_angle", "name": "倾斜镜头", "prompt": "画面带角度倾斜，制造失衡与不安", "category_hint": "精神崩溃、悬疑氛围" },
+    { "id": "push_zoom", "name": "快速推进变焦", "prompt": "推进与变焦结合，形成强烈视觉冲击", "category_hint": "真相揭露、危机降临" },
+    { "id": "pull_away", "name": "抽离镜头", "prompt": "镜头逐渐远离主体，留下余韵与空间感", "category_hint": "结局升华、情绪落幕" }
+  ],
+  "camera_speeds": [
+    { "id": "very_slow", "name": "极慢", "prompt": "镜头运动极慢，时间被拉长，氛围凝重", "category_hint": "情绪蓄势、决定瞬间" },
+    { "id": "slow", "name": "缓慢", "prompt": "镜头运动缓慢，节奏稳定，留出情绪空间", "category_hint": "抒情段、人物对话" },
+    { "id": "medium_speed", "name": "中速", "prompt": "镜头运动节奏正常，叙事平稳", "category_hint": "剧情推进、常规叙事" },
+    { "id": "fast", "name": "快速", "prompt": "镜头运动快速，制造紧迫感和动感", "category_hint": "追逐戏、动作场面" },
+    { "id": "very_fast", "name": "极快", "prompt": "镜头运动极快，形成强烈冲击", "category_hint": "高潮爆点、瞬间爆发" }
+  ],
+  "camera_angles": [
+    { "id": "eye_level", "name": "平视", "prompt": "镜头与人物平视，关系平等、自然", "category_hint": "日常对话、平等关系" },
+    { "id": "slight_low", "name": "微仰", "prompt": "镜头微仰，略微突出人物地位", "category_hint": "尊重感、轻度权威" },
+    { "id": "low", "name": "仰拍", "prompt": "镜头仰拍，人物显得高大威严", "category_hint": "英雄出场、权力压制" },
+    { "id": "slight_high", "name": "微俯", "prompt": "镜头微俯，人物显得略为弱势", "category_hint": "审视、轻度弱势" },
+    { "id": "high", "name": "俯拍", "prompt": "镜头俯拍，人物显得渺小无助", "category_hint": "失败时刻、被围困" },
+    { "id": "dutch_tilt", "name": "倾斜", "prompt": "画面带角度倾斜，制造失衡与不安", "category_hint": "精神崩溃、悬疑氛围" }
+  ],
+  "camera_emotions": [
+    { "id": "narrative_serve", "name": "服务剧情情绪变化", "prompt": "镜头为剧情情绪变化服务，配合场景节奏", "category_hint": "通用默认" },
+    { "id": "oppression", "name": "制造压迫感", "prompt": "镜头制造压迫感，让观众感到紧张和威胁", "category_hint": "危机、对峙、审讯" },
+    { "id": "lyrical", "name": "抒情诗意", "prompt": "镜头抒情诗意，强调美感和情绪", "category_hint": "情感高潮、告别、思念" },
+    { "id": "tense", "name": "烘托紧张", "prompt": "镜头烘托紧张气氛，让观众屏息", "category_hint": "追逐、危机、揭秘前夕" },
+    { "id": "romantic", "name": "营造浪漫", "prompt": "镜头营造浪漫氛围，强调情感连接", "category_hint": "爱情、亲密、承诺" },
+    { "id": "lonely", "name": "表达孤独", "prompt": "镜头表达孤独感，凸显人物与环境的隔阂", "category_hint": "失恋、离别、沉思" },
+    { "id": "mystery", "name": "制造神秘", "prompt": "镜头制造神秘感，隐藏关键信息", "category_hint": "秘密、悬念、伏笔" },
+    { "id": "power", "name": "烘托力量", "prompt": "镜头烘托力量感，强调人物气场", "category_hint": "决战、宣言、英雄时刻" }
+  ],
+  "camera_actions": [
+    { "id": "act_stand", "name": "站立", "category": "日常", "prompt": "自然站立，身体挺直，双手自然下垂或插兜，表情从容，眼神平视前方", "category_hint": "出场亮相、稳定画面" },
+    { "id": "act_walk", "name": "行走", "category": "日常", "prompt": "自然行走，步伐轻松，身体微微前倾，手臂自然摆动，眼神看向前方", "category_hint": "移动、过渡、巡逻" },
+    { "id": "act_look_back", "name": "回头", "category": "日常", "prompt": "身体微微转动，头部向后回头，眼神看向身后，表情自然略带情绪", "category_hint": "回望、留恋、警觉" },
+    { "id": "act_sit", "name": "坐下", "category": "日常", "prompt": "自然坐下，身体放松，手臂自然放置，表情从容，眼神看向前方或侧方", "category_hint": "对话、休息、决策" },
+    { "id": "act_run", "name": "奔跑", "category": "日常", "prompt": "快速奔跑，身体前倾，手臂大幅摆动，头发随风飘动，表情坚定", "category_hint": "追逐、危机、动感" },
+    { "id": "act_wave", "name": "挥手", "category": "日常", "prompt": "自然挥手，手臂抬起，手掌朝前，表情温和微笑，眼神看向对方", "category_hint": "打招呼、告别、温暖" },
+    { "id": "act_bow_head", "name": "低头", "category": "情绪", "prompt": "低头不语，眼神看向地面，头发自然垂落遮挡部分脸庞，表情落寞，肩膀微微下垂", "category_hint": "沮丧、认错、悲伤" },
+    { "id": "act_hold_head", "name": "抱头", "category": "情绪", "prompt": "双手抱头，手指插入头发，表情痛苦扭曲，眉头紧锁，眼神绝望", "category_hint": "崩溃、绝望、混乱" },
+    { "id": "act_clench_fist", "name": "握拳", "category": "情绪", "prompt": "单手或双手握拳，手臂用力收紧，眼神坚定或愤怒，嘴唇紧抿", "category_hint": "愤怒、坚定、蓄力" },
+    { "id": "act_cover_face", "name": "捂脸", "category": "情绪", "prompt": "双手捂住脸庞，手指微微张开，肩膀耸起身体微微颤抖", "category_hint": "崩溃、悲伤、无助" },
+    { "id": "act_step_back", "name": "后退", "category": "情绪", "prompt": "身体向后倾斜，双手向前伸出防御，眼神惊恐或警惕，嘴巴微张，步伐后退", "category_hint": "惊恐、防御、紧张" },
+    { "id": "act_kneel", "name": "跪地", "category": "情绪", "prompt": "单膝或双膝跪地，身体前倾，头低垂，双手支撑地面或握拳", "category_hint": "绝望、屈服、痛苦" },
+    { "id": "act_peek", "name": "偷看", "category": "恋爱", "prompt": "偷偷看向心仪的人，眼神温柔躲闪，不敢直视，嘴角微微上扬", "category_hint": "心动、青涩、单相思" },
+    { "id": "act_chin_rest", "name": "托腮", "category": "恋爱", "prompt": "单手托腮，目光深情看向对方而带微笑，姿态放松懒散，充满宠溺感", "category_hint": "宠溺、浪漫、深情" },
+    { "id": "act_hold_hand", "name": "牵手", "category": "恋爱", "prompt": "主手牵手，指尖相扣，画面温馨甜蜜，氛围浪漫心动", "category_hint": "心动、甜蜜、浪漫" },
+    { "id": "act_lean_shoulder", "name": "靠肩", "category": "恋爱", "prompt": "女生轻轻靠在男生肩膀上，男生侧头看她，神情温柔宠溺", "category_hint": "依偎、温暖、亲密" },
+    { "id": "act_hug", "name": "拥抱", "category": "恋爱", "prompt": "紧紧拥抱对方，对方依偎在怀里，氛围温暖安心，情感浓烈", "category_hint": "拥抱、安慰、温馨" },
+    { "id": "act_pat_head", "name": "摸头", "category": "恋爱", "prompt": "温柔地摸对方的头，对方仰头看他微笑，氛围宠溺治愈", "category_hint": "宠溺、治愈、温馨" },
+    { "id": "act_unsheathe", "name": "拔剑", "category": "战斗", "prompt": "拔剑出鞘，眼神凌厉坚定，动作干脆利落，衣袂飞扬，剑光寒冽，气势逼人", "category_hint": "开战、出鞘、霸气" },
+    { "id": "act_swing_sword", "name": "挥剑", "category": "战斗", "prompt": "大幅挥剑，剑气破空，动作流畅有力，眼神锐利，身形舒展，气势磅礴", "category_hint": "战斗、力量、凌厉" },
+    { "id": "act_charge", "name": "冲刺", "category": "战斗", "prompt": "全力冲刺，身体前倾，步伐迅猛，衣袂翻飞，眼神坚毅，背景动态模糊", "category_hint": "冲锋、爆发、动感" },
+    { "id": "act_block", "name": "格挡", "category": "战斗", "prompt": "举剑格挡攻击，身形稳固，眼神专注，火花四溅，力道对抗感强", "category_hint": "防御、对抗、坚定" },
+    { "id": "act_hand_seal", "name": "结印", "category": "战斗", "prompt": "双手结印，神情专注，气息凝聚，周围有能量流动，光影神秘，氛围静谧而强大", "category_hint": "法术、奇幻、神秘" },
+    { "id": "act_aura_burst", "name": "爆气", "category": "战斗", "prompt": "爆发气势，全身气血沸腾，红色能量环绕，眼神狂怒，衣袂飞扬，气场强大", "category_hint": "爆发、震撼、愤怒" }
+  ],
+  "story_bridges": [
+    { "id": "none", "name": "无剧情镜头桥", "out": "", "in": "" },
+    {
+      "id": "hand_cover",
+      "name": "手遮镜头",
+      "out": "本镜结尾让角色的手掌靠近并遮住镜头，画面自然变黑。",
+      "in": "下一镜开头从遮住镜头的手掌背后拉远，重新露出人物和场景。"
+    },
+    {
+      "id": "ground_tilt",
+      "name": "地面承接",
+      "out": "本镜结尾镜头缓慢下移到地面或脚边，画面停在地面细节上。",
+      "in": "下一镜开头从地面或脚边细节缓慢上移，带出新的角色和空间。"
+    },
+    {
+      "id": "prop_match",
+      "name": "道具特写承接",
+      "out": "本镜结尾推近关键道具特写，让道具占满画面。",
+      "in": "下一镜开头从同类道具或同一物件特写拉远，揭示新情境。"
+    },
+    {
+      "id": "eyeline",
+      "name": "视线承接",
+      "out": "本镜结尾角色看向画外，镜头停在他的视线方向。",
+      "in": "下一镜开头展示角色视线所指向的人、物或场景。"
+    },
+    {
+      "id": "action_match",
+      "name": "动作接动作",
+      "out": "本镜结尾保留一个正在进行的动作，动作方向清楚。",
+      "in": "下一镜开头延续同一动作方向或相似动作节奏。"
+    },
+    {
+      "id": "sound_lead",
+      "name": "声音先行",
+      "out": "本镜结尾让下一场的声音提前出现，引导观众注意力。",
+      "in": "下一镜开头展示声音来源，画面承接上一镜的听觉线索。"
+    }
+  ],
+  "technical_transitions": [
+    { "id": "cut", "name": "直接切", "prompt": "直接切换" },
+    { "id": "short_fade", "name": "极短淡入淡出", "prompt": "极短淡入淡出" },
+    { "id": "cross_dissolve", "name": "交叉溶解", "prompt": "交叉溶解" },
+    { "id": "tail_frame", "name": "首尾帧续接", "prompt": "使用上一段尾帧作为下一段首帧参考" }
+  ]
+}

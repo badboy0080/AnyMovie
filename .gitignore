@@ -1,0 +1,70 @@
+# --- 环境与密钥 ---
+.env
+.env.local
+.env.*.local
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# --- Node / 前端构建 ---
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- 本地生成数据（体积大，每人本地不同）---
+output/*
+!output/.gitkeep
+!output/README.md
+image/
+xyq_output/
+
+# --- 调试脚本临时输出 ---
+scripts/dev/xyq/*.json
+scripts/dev/xyq/*.txt
+
+# --- IDE / 编辑器 ---
+.cursor/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- 系统文件 ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- 日志与临时文件 ---
+*.log
+*.tmp
+*.temp
+.cache/
+
+# --- 可选：个人每日总结（本地保留即可）---
+docs/dev/workUp.md
+
+# --- 视频 / 音频大文件（下载或生成产物）---
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+# 保留 docs 里的小参考图；根目录 image/ 已整体忽略
+
+# --- Cookie 等敏感配置 ---
+cookies.txt
+*cookies*.txt
