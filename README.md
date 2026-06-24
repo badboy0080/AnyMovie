@@ -69,20 +69,33 @@ npm run dev
 ## 目录结构
 
 ```text
-├── backend/          # FastAPI 后端
+├── backend/          # FastAPI 薄 API 层 + project_store + tasks
+├── capabilities/     # 可组合能力（execute + verify）
+├── loop/             # Loop Engine + LangGraph + Agent
+│   ├── engine.py     # VERIFY + ITERATE 闭环
+│   ├── graphs/       # video_to_storyboard / full_production 等
+│   └── agents/       # Coordinator / Maker / Verifier
 ├── frontend/         # Vite + React 前端
-├── seedance/         # 生图、生视频、视频分析等核心逻辑
-├── config/           # 故事版 prompt、导演语言卡、运镜预设
-├── tests/            # 单元测试
-├── docs/             # 设计文档、样例、开发日志
-├── scripts/dev/      # 本地调试脚本（非主流程）
-├── output/           # 本地生成的项目数据（不上传 GitHub）
-├── start.bat         # 一键启动
-├── spec.md           # 详细技术规格
-└── .env.example      # 环境变量模板
+├── seedance/         # 火山方舟底层适配
+├── config/           # Prompt 与预设
+├── docs/agent/       # Agent 愿景与 Loop 硬规则
+├── scripts/dev/      # 本地调试脚本
+├── output/           # 本地项目数据（不上传 GitHub）
+├── start.bat
+├── spec.md
+└── tests/
 ```
 
-每个项目保存在 `output/projects/<项目ID>/`，包含 `script.txt`、`storyboard.md`、`assets/`、`clips/`、`final/`、`project.json`。
+每个项目保存在 `output/projects/<项目ID>/`，含 `script.txt`、`storyboard.md`、`assets/`、`clips/`、`final/`、`project.json`、`loop-runs/`（Loop 迭代记录）。
+
+## Loop CLI（可选）
+
+```powershell
+python -m loop.cli list capabilities
+python -m loop.cli run video_to_storyboard --project-id <项目ID>
+```
+
+详见 [docs/agent/RULES.md](docs/agent/RULES.md)。
 
 ---
 
@@ -117,5 +130,6 @@ python -m pytest tests/ -q
 
 ## 更多文档
 
+- [docs/产品说明.md](docs/产品说明.md) — 产品向使用说明（推荐产品经理阅读）
 - [spec.md](spec.md) — 完整技术与功能说明
 - [docs/dev/handoff-log.md](docs/dev/handoff-log.md) — 开发交接日志

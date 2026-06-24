@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  BookOpen,
   Boxes,
   CheckCircle2,
   Clapperboard,
@@ -8,7 +9,6 @@ import {
   Eye,
   FilePenLine,
   Film,
-  FolderOpen,
   Library,
   Maximize2,
   Mic2,
@@ -28,6 +28,7 @@ import {
   Wand2,
 } from "lucide-react";
 import "./styles.css";
+import "./tapnow-overrides.css";
 import PromptBlockEditor, { normalizeBlocks } from "./components/PromptBlockEditor.jsx";
 
 const API = "http://127.0.0.1:8001";
@@ -44,6 +45,33 @@ const stages = [
   { id: "clips", label: "分镜", icon: Film },
   { id: "compose", label: "合成", icon: CheckCircle2 },
 ];
+const STAGE_LABELS = {
+  draft: "草稿",
+  script: "剧本",
+  storyboard: "故事版",
+  assets: "资产",
+  clips: "分镜",
+  compose: "合成",
+  done: "完成",
+};
+
+function encodeMediaPath(urlPath) {
+  if (!urlPath) return "";
+  const normalized = urlPath.startsWith("/") ? urlPath : `/${urlPath}`;
+  return normalized
+    .split("/")
+    .map((segment) => (segment ? encodeURIComponent(segment) : ""))
+    .join("/");
+}
+
+function projectPosterSrc(item) {
+  if (!item?.poster_url) return "";
+  const path = item.poster_url.startsWith("/media/")
+    ? item.poster_url
+    : `/media/${String(item.poster_url).replace(/^\/+/, "")}`;
+  const cache = item.updated_at ? `?v=${encodeURIComponent(item.updated_at)}` : "";
+  return `${API}${encodeMediaPath(path)}${cache}`;
+}
 
 async function api(path, options = {}) {
   let res;
@@ -70,10 +98,19 @@ async function api(path, options = {}) {
   return res.json();
 }
 
-function media(path) {
+function media(path, cacheKey = "") {
   if (!path) return "";
-  if (path.startsWith("/media/")) return `${API}${path}`;
-  return `${API}/media/${path}`;
+  const base = path.startsWith("/media/") ? `${API}${path}` : `${API}/media/${path}`;
+  if (!cacheKey) return base;
+  const token = encodeURIComponent(String(cacheKey));
+  return `${base}${base.includes("?") ? "&" : "?"}v=${token}`;
+}
+
+function validateVoiceUploadFile(file) {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  if (!["mp3", "wav"].includes(ext)) {
+    throw new Error("只支持 mp3、wav 格式。请换文件后重试。");
+  }
 }
 
 function taskRunning(project) {
@@ -124,6 +161,12 @@ function App() {
   const [assetLibrary, setAssetLibrary] = useState({ images: [], videos: [], voices: [] });
   const [cinematicPresets, setCinematicPresets] = useState({ director_languages: [], camera_moves: [], story_bridges: [], technical_transitions: [] });
   const [libraryLoading, setLibraryLoading] = useState(false);
+  const [knowledgeDocs, setKnowledgeDocs] = useState([]);
+  const [knowledgeIndex, setKnowledgeIndex] = useState({ chunk_count: 0, built_at: "" });
+  const [knowledgeLoading, setKnowledgeLoading] = useState(false);
+  const [knowledgeUploading, setKnowledgeUploading] = useState(false);
+  const [selectedKnowledgeDoc, setSelectedKnowledgeDoc] = useState(null);
+  const [knowledgeViewerLoading, setKnowledgeViewerLoading] = useState(false);
   const [projectMenuId, setProjectMenuId] = useState("");
   const [deleteProjectTarget, setDeleteProjectTarget] = useState(null);
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
@@ -190,11 +233,62 @@ function App() {
     }
   }
 
+  async function loadKnowledgeBase() {
+    setKnowledgeLoading(true);
+    try {
+      const data = await api("/api/director-knowledge");
+      setKnowledgeDocs(data.documents || []);
+      setKnowledgeIndex(data.index || { chunk_count: 0, built_at: "" });
+    } finally {
+      setKnowledgeLoading(false);
+    }
+  }
+
+  async function openKnowledgeDocument(docId) {
+    setKnowledgeViewerLoading(true);
+    setError("");
+    try {
+      const data = await api(`/api/director-knowledge/${encodeURIComponent(docId)}`);
+      setSelectedKnowledgeDoc(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setKnowledgeViewerLoading(false);
+    }
+  }
+
+  async function uploadKnowledgeDocument(file) {
+    if (!file) return;
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    if (!["md", "txt"].includes(ext)) {
+      setError("只支持 .md 和 .txt 文件");
+      return;
+    }
+    setKnowledgeUploading(true);
+    setError("");
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const data = await api("/api/director-knowledge/upload", { method: "POST", body });
+      await loadKnowledgeBase();
+      setSelectedKnowledgeDoc(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setKnowledgeUploading(false);
+    }
+  }
+
   async function loadCinematicPresets() {
     const data = await api("/api/cinematic-presets");
     setCinematicPresets({
       director_languages: data.director_languages || [],
+      framings: data.framings || [],
       camera_moves: data.camera_moves || [],
+      camera_speeds: data.camera_speeds || [],
+      camera_angles: data.camera_angles || [],
+      camera_emotions: data.camera_emotions || [],
+      camera_actions: data.camera_actions || [],
       story_bridges: data.story_bridges || [],
       technical_transitions: data.technical_transitions || [],
     });
@@ -218,6 +312,23 @@ function App() {
   useEffect(() => {
     if (active === "library") loadAssetLibrary().catch((err) => setError(err.message));
   }, [active]);
+
+  useEffect(() => {
+    if (active === "knowledge") {
+      loadKnowledgeBase().catch((err) => setError(err.message));
+      setSelectedKnowledgeDoc(null);
+    }
+  }, [active]);
+
+  useEffect(() => {
+    if (!projectMenuId) return undefined;
+    const closeMenu = (event) => {
+      if (event.target.closest?.(".project-menu-wrap")) return;
+      setProjectMenuId("");
+    };
+    document.addEventListener("mousedown", closeMenu);
+    return () => document.removeEventListener("mousedown", closeMenu);
+  }, [projectMenuId]);
 
   useEffect(() => {
     if (voiceModalOpen) loadAssetLibrary().catch((err) => setError(err.message));
@@ -273,14 +384,18 @@ function App() {
     return groups;
   }, [project]);
 
+  const showTaskPanel = active !== "library" && active !== "knowledge";
+
   return (
     <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">DG</div>
+          <div className="brand-mark">
+            <img src="/anymovie-logo.png" alt="AnyMovie" className="brand-logo" />
+          </div>
           <div className="brand-copy">
-            <h1>地城影像工坊</h1>
-            <p>Seedance 冒险流水线</p>
+            <h1>AnyMovie</h1>
+            <p>释放你的所有想象</p>
           </div>
         </div>
         <button className="ghost-button sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} title={sidebarCollapsed ? "展开项目列表" : "折叠项目列表"}>
@@ -293,8 +408,13 @@ function App() {
         <button className={`ghost-button library-nav ${active === "library" ? "active" : ""}`} onClick={() => setActive("library")} title="资产库">
           <Library size={16} /> <span>资产库</span>
         </button>
+        <button className={`ghost-button library-nav ${active === "knowledge" ? "active" : ""}`} onClick={() => setActive("knowledge")} title="导演知识库">
+          <BookOpen size={16} /> <span>知识库</span>
+        </button>
         <div className="project-list">
-          {projects.map((item, index) => (
+          {projects.map((item, index) => {
+            const posterSrc = projectPosterSrc(item);
+            return (
             <div
               key={`${item.id}-${index}`}
               className={`project-item ${item.id === currentId ? "active" : ""}`}
@@ -307,9 +427,15 @@ function App() {
                   setProjectMenuId("");
                 }}
               >
-                <FolderOpen size={16} />
-                <span>{item.title}</span>
-                <small>{item.stage}</small>
+                {posterSrc ? (
+                  <img className="project-poster" src={posterSrc} alt="" aria-hidden="true" />
+                ) : (
+                  <div className="project-poster project-poster-fallback" aria-hidden="true" />
+                )}
+                <div className="project-card-overlay">
+                  <span>{item.title}</span>
+                  <small>{STAGE_LABELS[item.stage] || item.stage}</small>
+                </div>
               </button>
               <div className="project-menu-wrap">
                 <button
@@ -320,7 +446,7 @@ function App() {
                   }}
                   title="项目操作"
                 >
-                  <MoreHorizontal size={16} />
+                  <MoreHorizontal size={14} />
                 </button>
                 {projectMenuId === item.id && (
                   <div className="project-menu">
@@ -331,21 +457,26 @@ function App() {
                         setDeleteProjectTarget(item);
                       }}
                     >
-                      <Trash2 size={15} /> 删除项目
+                      <Trash2 size={13} /> 删除项目
                     </button>
                   </div>
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </aside>
 
       <main className="workspace">
         <header className="topbar">
           <div>
-            <h2>{project?.title || "新建项目"}</h2>
-            <p>{project?.paths?.root || "填写剧本信息后创建本地项目文件夹"}</p>
+            <h2>{active === "knowledge" ? "导演知识库" : project?.title || "新建项目"}</h2>
+            <p>
+              {active === "knowledge"
+                ? "上传导演/剪辑书籍，供生成故事版时自动检索运镜经验"
+                : project?.paths?.root || "填写剧本信息后创建本地项目文件夹"}
+            </p>
           </div>
           <div className="topbar-status">
             <span className="status-rune">QUEST</span>
@@ -357,7 +488,7 @@ function App() {
         </header>
 
         <nav className="stage-tabs">
-          {stages.map((stage) => {
+          {active !== "library" && active !== "knowledge" && stages.map((stage) => {
             const Icon = stage.icon;
             return (
               <button key={stage.id} className={active === stage.id ? "active" : ""} onClick={() => setActive(stage.id)}>
@@ -374,6 +505,20 @@ function App() {
           <div className="main-panel">
             {active === "library" && (
               <AssetLibraryPanel library={assetLibrary} loading={libraryLoading} onRefresh={() => loadAssetLibrary()} />
+            )}
+            {active === "knowledge" && (
+              <KnowledgeBasePanel
+                documents={knowledgeDocs}
+                indexMeta={knowledgeIndex}
+                loading={knowledgeLoading}
+                uploading={knowledgeUploading}
+                selectedDoc={selectedKnowledgeDoc}
+                viewerLoading={knowledgeViewerLoading}
+                onRefresh={() => loadKnowledgeBase()}
+                onUpload={(file) => uploadKnowledgeDocument(file)}
+                onOpen={(docId) => openKnowledgeDocument(docId)}
+                onCloseViewer={() => setSelectedKnowledgeDoc(null)}
+              />
             )}
             {active === "script" && (
               <ScriptPanel
@@ -496,6 +641,7 @@ function App() {
                 }
                 onUploadVoice={(roleId, file) =>
                   run(() => {
+                    validateVoiceUploadFile(file);
                     const form = new FormData();
                     form.append("file", file);
                     return api(`/api/projects/${project.id}/voices/upload?role_id=${encodeURIComponent(roleId)}`, {
@@ -595,7 +741,9 @@ function App() {
             )}
           </div>
         </section>
-        <TaskPanel project={project} apiRequests={apiRequests} onRefresh={() => loadApiRequests()} />
+        {showTaskPanel && (
+          <TaskPanel project={project} apiRequests={apiRequests} onRefresh={() => loadApiRequests()} />
+        )}
       </main>
       {deleteProjectTarget && (
         <ProjectDeleteConfirmModal
@@ -619,6 +767,7 @@ function App() {
           onClose={() => setVoiceModalOpen(false)}
           onUploadVoice={(roleId, file) =>
             run(() => {
+              validateVoiceUploadFile(file);
               const form = new FormData();
               form.append("file", file);
               return api(`/api/projects/${project.id}/voices/upload?role_id=${encodeURIComponent(roleId)}`, {
@@ -879,6 +1028,14 @@ function renderMarkdown(markdown) {
   return html.join("");
 }
 
+function presetSelectOptions(items, currentValue) {
+  const list = items || [];
+  if (currentValue && !list.some((item) => item.name === currentValue)) {
+    return [{ id: currentValue, name: `${currentValue}（当前）` }, ...list];
+  }
+  return list;
+}
+
 function StoryboardPanel({
   project,
   presets,
@@ -895,9 +1052,6 @@ function StoryboardPanel({
   const options = project?.cinematic_options || {};
   const [cinematicForm, setCinematicForm] = useState({
     director_language_id: options.director_language_id || "warm_story",
-    default_camera_move_id: options.default_camera_move_id || "slow_push",
-    default_story_bridge_id: options.default_story_bridge_id || "none",
-    default_technical_transition_id: options.default_technical_transition_id || "cut",
   });
   const generating = isTaskRunning(project, "storyboard_generate");
   const videoAnalyzing = isTaskRunning(project, "video_to_storyboard");
@@ -908,11 +1062,8 @@ function StoryboardPanel({
   useEffect(() => {
     setCinematicForm({
       director_language_id: options.director_language_id || "warm_story",
-      default_camera_move_id: options.default_camera_move_id || "slow_push",
-      default_story_bridge_id: options.default_story_bridge_id || "none",
-      default_technical_transition_id: options.default_technical_transition_id || "cut",
     });
-  }, [options.director_language_id, options.default_camera_move_id, options.default_story_bridge_id, options.default_technical_transition_id]);
+  }, [options.director_language_id]);
   return (
     <div className="panel">
       {videoAnalyzing && (
@@ -967,7 +1118,7 @@ function StoryboardPanel({
           </button>
         </div>
       </div>
-      <div className="cinematic-options">
+      <div className="cinematic-options cinematic-options-director-only">
         <label>
           导演语言卡
           <select
@@ -980,44 +1131,9 @@ function StoryboardPanel({
             ))}
           </select>
         </label>
-        <label>
-          默认主运镜
-          <select
-            value={cinematicForm.default_camera_move_id}
-            disabled={panelLocked}
-            onChange={(e) => setCinematicForm((value) => ({ ...value, default_camera_move_id: e.target.value }))}
-          >
-            {presets.camera_moves.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          默认剧情镜头桥
-          <select
-            value={cinematicForm.default_story_bridge_id}
-            disabled={panelLocked}
-            onChange={(e) => setCinematicForm((value) => ({ ...value, default_story_bridge_id: e.target.value }))}
-          >
-            {presets.story_bridges.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          默认技术转场
-          <select
-            value={cinematicForm.default_technical_transition_id}
-            disabled={panelLocked}
-            onChange={(e) => setCinematicForm((value) => ({ ...value, default_technical_transition_id: e.target.value }))}
-          >
-            {presets.technical_transitions.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
-        </label>
+        <p className="cinematic-options-hint">整体镜头风格。各分镜的运镜、转场请在「分镜」页每个镜头卡片里单独设置。</p>
         <button className="secondary compact" disabled={panelLocked} onClick={() => onSaveCinematicOptions(cinematicForm)}>
-          <Save size={14} /> 保存电影语言
+          <Save size={14} /> 保存导演语言
         </button>
       </div>
       {generating ? (
@@ -1043,6 +1159,137 @@ function currentVoice(project, voiceId) {
   const voice = project?.voices?.[voiceId];
   if (!voice) return null;
   return voice.versions?.find((item) => item.version === voice.current_version) || voice.versions?.at(-1) || null;
+}
+
+function formatBytes(size) {
+  if (!size && size !== 0) return "";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatTime(value) {
+  if (!value) return "—";
+  try {
+    return new Date(value).toLocaleString();
+  } catch {
+    return value;
+  }
+}
+
+function KnowledgeBasePanel({
+  documents,
+  indexMeta,
+  loading,
+  uploading,
+  selectedDoc,
+  viewerLoading,
+  onRefresh,
+  onUpload,
+  onOpen,
+  onCloseViewer,
+}) {
+  const uploadRef = useRef(null);
+  const showViewer = Boolean(selectedDoc || viewerLoading);
+
+  return (
+    <div className="panel knowledge-panel">
+      <div className="panel-head knowledge-panel-head">
+        <div>
+          <h3>导演知识库</h3>
+          <p>
+            上传 .md / .txt 书籍或笔记，系统会自动入库索引。
+            {indexMeta?.chunk_count ? ` 当前索引 ${indexMeta.chunk_count} 条` : " 尚未建立索引"}
+            {indexMeta?.built_at ? ` · 更新于 ${formatTime(indexMeta.built_at)}` : ""}
+          </p>
+        </div>
+        <div className="knowledge-actions">
+          <button className="secondary" disabled={loading || uploading} onClick={onRefresh}>
+            {loading ? <Loader2 className="spin" size={16} /> : <RefreshCcw size={16} />} 刷新
+          </button>
+          <button className="primary" disabled={loading || uploading} onClick={() => uploadRef.current?.click()}>
+            {uploading ? <Loader2 className="spin" size={16} /> : <Upload size={16} />} 上传文档
+          </button>
+          <input
+            ref={uploadRef}
+            type="file"
+            accept=".md,.txt,text/markdown,text/plain"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) onUpload(file);
+            }}
+          />
+        </div>
+      </div>
+
+      {loading ? (
+        <LoadingBlock title="正在加载知识库" message="读取已上传文档列表…" />
+      ) : (
+        <div className="knowledge-doc-list">
+          {documents.length ? (
+            documents.map((doc) => (
+              <button
+                key={doc.id}
+                type="button"
+                className={`knowledge-doc-item ${selectedDoc?.id === doc.id ? "active" : ""}`}
+                onClick={() => onOpen(doc.id)}
+              >
+                <div className="knowledge-doc-main">
+                  <BookOpen size={18} />
+                  <div>
+                    <strong>{doc.name}</strong>
+                    <small>
+                      {doc.folder ? `${doc.folder} · ` : ""}
+                      {formatBytes(doc.size_bytes)} · 更新 {formatTime(doc.updated_at)}
+                    </small>
+                  </div>
+                </div>
+                <Eye size={16} />
+              </button>
+            ))
+          ) : (
+            <div className="empty-state">
+              还没有上传文档。点击右上角「上传文档」，把导演/剪辑类书籍（Markdown 或 TXT）放进来。
+            </div>
+          )}
+        </div>
+      )}
+
+      {showViewer && (
+        <KnowledgeDocumentModal doc={selectedDoc} loading={viewerLoading} onClose={onCloseViewer} />
+      )}
+    </div>
+  );
+}
+
+function KnowledgeDocumentModal({ doc, loading, onClose }) {
+  return (
+    <div className="image-modal" role="dialog" aria-modal="true" aria-labelledby="knowledge-doc-title" onClick={onClose}>
+      <div className="image-modal-card knowledge-doc-modal" onClick={(event) => event.stopPropagation()}>
+        <div className="image-modal-head knowledge-doc-modal-head">
+          <div className="knowledge-doc-modal-meta">
+            <strong id="knowledge-doc-title">{doc?.name || "加载中…"}</strong>
+            {doc && (
+              <small>
+                {doc.folder ? `${doc.folder} · ` : ""}
+                {formatBytes(doc.size_bytes)} · 更新 {formatTime(doc.updated_at)}
+              </small>
+            )}
+          </div>
+          <button className="icon-button" type="button" onClick={onClose} title="关闭">
+            <X size={18} />
+          </button>
+        </div>
+        {loading ? (
+          <LoadingBlock title="正在打开文档" message="读取文档内容…" />
+        ) : (
+          <pre className="knowledge-viewer-content">{doc?.content || ""}</pre>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function AssetLibraryPanel({ library, loading, onRefresh }) {
@@ -1134,7 +1381,7 @@ function AssetLibraryPanel({ library, loading, onRefresh }) {
                     <article className="library-card voice-library-card" key={`${item.project_id}-${item.voice_id}-${item.version}-${item.path}`}>
                       <div className="voice-thumb">
                         <Mic2 size={26} />
-                        <audio controls src={media(item.path)} />
+                        <audio controls src={media(item.path, item.version || item.created_at)} />
                       </div>
                       <strong>{item.voice_id} · {item.name || "音色"}</strong>
                       <small>{item.project_title} · v{item.version} · {(item.probe?.duration || 0).toFixed(1)}s</small>
@@ -1308,7 +1555,9 @@ function VoiceRoleRow({ roleId, project, voices, libraryVoices, busy, onUploadVo
       <div className="voice-role-info">
         <strong>{roleDisplayName(project, roleId)}</strong>
         <small>{voiceId ? `当前音色：${voiceId} · ${boundVoice?.name || "音色"}` : "未绑定音色"}</small>
-        {boundVersion?.path && <audio controls src={media(boundVersion.path)} />}
+        {boundVersion?.path && (
+          <audio controls src={media(boundVersion.path, boundVersion.version || boundVersion.created_at)} />
+        )}
       </div>
       <div className="voice-role-actions">
         <button className="secondary compact" disabled={busy} onClick={() => fileRef.current?.click()}>
@@ -1357,7 +1606,10 @@ function VoiceBindingModal({ project, libraryVoices, libraryLoading, busy, onLoa
             <X size={18} />
           </button>
         </div>
-        <p className="modal-note">上传或选择音色后，点击“确认写入故事版”，系统会把“用&lt;Voice&gt;Vx&lt;/Voice&gt;的音色说：”写入对应分镜画面文案。</p>
+        <p className="modal-note">
+          上传或选择音色后，点击“确认写入故事版”，系统会把“用&lt;Voice&gt;Vx&lt;/Voice&gt;的音色说：”写入对应分镜画面文案。
+          上传要求：仅 mp3 / wav，时长 2–15 秒，单个文件不超过 15MB。
+        </p>
         <VoiceBindingEditor
           project={project}
           libraryVoices={libraryVoices}
@@ -1937,8 +2189,33 @@ function ClipCard({ shot, presets, clip, task, busy, generating, canDelete, onDe
   const [continuityIn, setContinuityIn] = useState(shot.continuity_in || "");
   const [continuityOut, setContinuityOut] = useState(shot.continuity_out || "");
   const [longShot, setLongShot] = useState(Boolean(shot.long_shot));
+  const promptBlocksRef = useRef(promptBlocks);
+  const cinematicDirtyRef = useRef(false);
   const promptSyncKey = `${shot.shot_id}:${clip?.current_version ?? "none"}:${cardPrompt}`;
   const lastPromptSyncKey = useRef("");
+
+  function markCinematicDirty() {
+    cinematicDirtyRef.current = true;
+  }
+
+  function syncCinematicFromShot(nextShot) {
+    const next = nextShot.camera_contract || {};
+    setCameraContract({
+      framing: next.framing || "中景",
+      move_id: next.move_id || "slow_push",
+      speed: next.speed || "缓慢",
+      angle: next.angle || "平视",
+      emotion: next.emotion || "服务剧情情绪变化",
+    });
+    setTechnicalTransitionId(nextShot.technical_transition_id || "cut");
+    setContinuityIn(nextShot.continuity_in || "");
+    setContinuityOut(nextShot.continuity_out || "");
+    setLongShot(Boolean(nextShot.long_shot));
+  }
+
+  useEffect(() => {
+    cinematicDirtyRef.current = false;
+  }, [shot.shot_id]);
 
   useEffect(() => {
     if (lastPromptSyncKey.current === promptSyncKey) return;
@@ -1952,19 +2229,9 @@ function ClipCard({ shot, presets, clip, task, busy, generating, canDelete, onDe
   }, [promptSyncKey, cardPrompt, cardBlocks]);
   useEffect(() => setSelectedVersion(clip?.current_version || ""), [clip?.current_version]);
   useEffect(() => {
-    const next = shot.camera_contract || {};
-    setCameraContract({
-      framing: next.framing || "中景",
-      move_id: next.move_id || "slow_push",
-      speed: next.speed || "缓慢",
-      angle: next.angle || "平视",
-      emotion: next.emotion || "服务剧情情绪变化",
-    });
-    setTechnicalTransitionId(shot.technical_transition_id || "cut");
-    setContinuityIn(shot.continuity_in || "");
-    setContinuityOut(shot.continuity_out || "");
-    setLongShot(Boolean(shot.long_shot));
-  }, [shot.camera_contract, shot.technical_transition_id, shot.continuity_in, shot.continuity_out, shot.long_shot]);
+    if (cinematicDirtyRef.current) return;
+    syncCinematicFromShot(shot);
+  }, [shot]);
   const current = clip?.versions?.find((item) => item.version === clip.current_version) || clip?.versions?.at(-1);
   const selected = clip?.versions?.find((item) => item.version === Number(selectedVersion));
   const taskId = clip?.remote_task_id || task?.remote_task_id || current?.task_id;
@@ -2008,6 +2275,9 @@ function ClipCard({ shot, presets, clip, task, busy, generating, canDelete, onDe
           <span>{presets.camera_moves.find((item) => item.id === cameraContract.move_id)?.name || "主运镜"}</span>
           <span>{cameraContract.emotion}</span>
           {hasStoryBridge && <span className="bridge-applied">已应用剧情桥</span>}
+          {(shot.director_notes || (Array.isArray(cardBlocks) && cardBlocks.length)) && (
+            <span className="director-applied">AI 已配置运镜</span>
+          )}
           {needsRegenerate && <span className="needs-regenerate">需重新生成</span>}
           {!!shot.voice_ids?.length && <span><Mic2 size={13} /> {shot.voice_ids.join(" / ")}</span>}
           {shot.long_shot && <span>长镜头 {segments.length ? `${segments.length} 段` : "待拆段"}</span>}
@@ -2026,11 +2296,29 @@ function ClipCard({ shot, presets, clip, task, busy, generating, canDelete, onDe
           <div className="shot-cinematic-editor">
             <label>
               景别
-              <input value={cameraContract.framing} disabled={busy || generating} onChange={(e) => setCameraContract((value) => ({ ...value, framing: e.target.value }))} />
+              <select
+                value={cameraContract.framing}
+                disabled={busy || generating}
+                onChange={(e) => {
+                  markCinematicDirty();
+                  setCameraContract((value) => ({ ...value, framing: e.target.value }));
+                }}
+              >
+                {(presetSelectOptions(presets.framings, cameraContract.framing)).map((item) => (
+                  <option key={item.id} value={item.name}>{item.name}</option>
+                ))}
+              </select>
             </label>
             <label>
               主运镜
-              <select value={cameraContract.move_id} disabled={busy || generating} onChange={(e) => setCameraContract((value) => ({ ...value, move_id: e.target.value }))}>
+              <select
+                value={cameraContract.move_id}
+                disabled={busy || generating}
+                onChange={(e) => {
+                  markCinematicDirty();
+                  setCameraContract((value) => ({ ...value, move_id: e.target.value }));
+                }}
+              >
                 {presets.camera_moves.map((item) => (
                   <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
@@ -2038,49 +2326,117 @@ function ClipCard({ shot, presets, clip, task, busy, generating, canDelete, onDe
             </label>
             <label>
               速度
-              <input value={cameraContract.speed} disabled={busy || generating} onChange={(e) => setCameraContract((value) => ({ ...value, speed: e.target.value }))} />
+              <select
+                value={cameraContract.speed}
+                disabled={busy || generating}
+                onChange={(e) => {
+                  markCinematicDirty();
+                  setCameraContract((value) => ({ ...value, speed: e.target.value }));
+                }}
+              >
+                {(presetSelectOptions(presets.camera_speeds, cameraContract.speed)).map((item) => (
+                  <option key={item.id} value={item.name}>{item.name}</option>
+                ))}
+              </select>
             </label>
             <label>
               角度
-              <input value={cameraContract.angle} disabled={busy || generating} onChange={(e) => setCameraContract((value) => ({ ...value, angle: e.target.value }))} />
+              <select
+                value={cameraContract.angle}
+                disabled={busy || generating}
+                onChange={(e) => {
+                  markCinematicDirty();
+                  setCameraContract((value) => ({ ...value, angle: e.target.value }));
+                }}
+              >
+                {(presetSelectOptions(presets.camera_angles, cameraContract.angle)).map((item) => (
+                  <option key={item.id} value={item.name}>{item.name}</option>
+                ))}
+              </select>
             </label>
             <label className="wide-field">
               情绪目的
-              <input value={cameraContract.emotion} disabled={busy || generating} onChange={(e) => setCameraContract((value) => ({ ...value, emotion: e.target.value }))} />
+              <select
+                value={cameraContract.emotion}
+                disabled={busy || generating}
+                onChange={(e) => {
+                  markCinematicDirty();
+                  setCameraContract((value) => ({ ...value, emotion: e.target.value }));
+                }}
+              >
+                {(presetSelectOptions(presets.camera_emotions, cameraContract.emotion)).map((item) => (
+                  <option key={item.id} value={item.name}>{item.name}</option>
+                ))}
+              </select>
             </label>
             <label className="wide-field">
               本镜开头承接
-              <textarea value={continuityIn} disabled={busy || generating} onChange={(e) => setContinuityIn(e.target.value)} />
+              <textarea
+                value={continuityIn}
+                disabled={busy || generating}
+                onChange={(e) => {
+                  markCinematicDirty();
+                  setContinuityIn(e.target.value);
+                }}
+              />
             </label>
             <label className="wide-field">
               本镜结尾引出
-              <textarea value={continuityOut} disabled={busy || generating} onChange={(e) => setContinuityOut(e.target.value)} />
+              <textarea
+                value={continuityOut}
+                disabled={busy || generating}
+                onChange={(e) => {
+                  markCinematicDirty();
+                  setContinuityOut(e.target.value);
+                }}
+              />
             </label>
             <label>
               技术转场
-              <select value={technicalTransitionId} disabled={busy || generating} onChange={(e) => setTechnicalTransitionId(e.target.value)}>
+              <select
+                value={technicalTransitionId}
+                disabled={busy || generating}
+                onChange={(e) => {
+                  markCinematicDirty();
+                  setTechnicalTransitionId(e.target.value);
+                }}
+              >
                 {presets.technical_transitions.map((item) => (
                   <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
               </select>
             </label>
             <label className="check-row">
-              <input type="checkbox" checked={longShot} disabled={busy || generating} onChange={(e) => setLongShot(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={longShot}
+                disabled={busy || generating}
+                onChange={(e) => {
+                  markCinematicDirty();
+                  setLongShot(e.target.checked);
+                }}
+              />
               长镜头内部拆段续接
             </label>
             <button
               className="secondary compact"
               disabled={busy || generating}
-              onClick={() =>
-                onSaveShotCinematic(shot.shot_id, {
+              onClick={async () => {
+                const payload = {
                   camera_contract: cameraContract,
                   continuity_in: continuityIn,
                   continuity_out: continuityOut,
                   technical_transition_id: technicalTransitionId,
                   long_shot: longShot,
                   duration_sec: shot.duration_sec,
-                })
-              }
+                };
+                try {
+                  await onSaveShotCinematic(shot.shot_id, payload);
+                  cinematicDirtyRef.current = false;
+                } catch {
+                  // 保存失败时保留本地编辑，等待用户重试
+                }
+              }}
             >
               <Save size={14} /> 保存镜头设置
             </button>
@@ -2113,11 +2469,37 @@ function ClipCard({ shot, presets, clip, task, busy, generating, canDelete, onDe
         <PromptBlockEditor
           value={promptBlocks}
           onChange={setPromptBlocks}
+          blocksRef={promptBlocksRef}
           presets={presets}
           disabled={busy || generating}
         />
         <div className="button-row">
-          <button className="secondary" disabled={busy || generating} onClick={() => onRegenerate(shot.shot_id, prompt, promptBlocks)}>
+          <button
+            className="secondary"
+            disabled={busy || generating}
+            onClick={async () => {
+              if (document.activeElement?.blur) {
+                document.activeElement.blur();
+              }
+              if (cinematicDirtyRef.current) {
+                const payload = {
+                  camera_contract: cameraContract,
+                  continuity_in: continuityIn,
+                  continuity_out: continuityOut,
+                  technical_transition_id: technicalTransitionId,
+                  long_shot: longShot,
+                  duration_sec: shot.duration_sec,
+                };
+                try {
+                  await onSaveShotCinematic(shot.shot_id, payload);
+                  cinematicDirtyRef.current = false;
+                } catch {
+                  return;
+                }
+              }
+              onRegenerate(shot.shot_id, prompt, promptBlocksRef.current || promptBlocks);
+            }}
+          >
             {generating ? <Loader2 className="spin" size={16} /> : <RefreshCcw size={16} />} 重新生成
           </button>
           <button className="secondary" disabled={busy || generating || !taskId} onClick={() => onPoll(shot.shot_id)}>
@@ -2168,6 +2550,15 @@ function TaskPanel({ project, apiRequests, onRefresh }) {
             <strong>{name}</strong>
             <span>{task.status}</span>
             <small>{task.message}</small>
+            {task.loop_run_id && <code title="Loop 运行 ID">loop:{task.loop_run_id}</code>}
+            {task.iteration != null && task.iteration > 0 && <small>迭代 {task.iteration} 轮</small>}
+            {task.verify_issues?.length > 0 && (
+              <ul className="verify-issues">
+                {task.verify_issues.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            )}
             {task.remote_task_id && <code>{task.remote_task_id}</code>}
           </div>
         ))}

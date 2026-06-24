@@ -2,9 +2,278 @@
 
 ## 当前接手摘要
 
-项目已整理完毕，可上传 GitHub：根目录已精简，`.gitignore` 排除 output/image/node_modules 等大文件；已 `git init`，尚未 commit。
+**产品方向**：暂不采用 PixiJS；优先完善分镜、运镜、提示词与生成质量。
+
+**最新能力**：导演 Agent（RAG 知识库 + 生成故事版时自动配置每镜运镜）。知识库含 `config/director_knowledge/seedance/`（Seedance 2.0 运镜与提示词整理）；索引 `output/director_kb/index.json`；关闭开关 `ARK_DIRECTOR_PLAN=0`。
 
 ## 最近工作记录
+
+### 2026-06-23 · Logo 换为简洁抽象图形版
+
+- **用户目标**：logo 更简洁、抽象、图形化
+- **已完成**：重新生成扁平几何小丑鱼 logo，替换 `frontend/public/anymovie-logo.png`；显示改为 contain 避免裁切
+
+### 2026-06-23 · 品牌更新 AnyMovie + 小丑鱼 Logo
+
+- **用户目标**：Q 版小丑鱼 logo；名称 AnyMovie；副标题「释放你的所有想象」
+- **已完成**：生成 logo → `frontend/public/anymovie-logo.png`；更新侧栏品牌区与浏览器标题/favicon
+- **验证**：前端热更新或刷新页面可见
+
+### 2026-06-23 · 重启项目（2）
+
+- **用户目标**：重启前后端
+- **已完成**：后端 8001、前端 5173 已重启
+
+### 2026-06-23 · 分镜精确时间段 Prompt 写法
+
+- **用户目标**：每个分镜 **画面** 改为 `[00-05 秒]` 精确时间段格式；对白按 2 字/秒（正常）或 4 字/秒（快速）预算
+- **已完成**：
+  - 更新 `config/storyboard_system_prompt.md`、`video_analysis_prompt.md`、`director_planner_prompt.md`
+  - 新增 `capabilities/storyboard_timed_format.py` 校验
+  - 新增知识库 `seedance-08-分镜精确时间段写法.md`
+  - 测试 `test_storyboard_timed_format.py`
+- **验证**：pytest 9 passed；**新生成**故事版才会用新格式，旧故事版需重新生成
+
+### 2026-06-23 · RAG 升级方案计划
+
+- **用户目标**：知识库检索从 MVP 关键词匹配升级的方案
+- **已完成**：`docs/RAG升级方案.md`（三档方案、推荐 Phase 2A→2B Hybrid、验收指标、排期、决策点）
+- **待办**：产品拍板 Embedding 本地 vs ARK；批准后可做 Phase 2A（评测集+开关+日志）
+
+### 2026-06-23 · 启动项目
+
+- **用户目标**：启动前后端
+- **已完成**：后端 8001、前端 5173 均已启动
+
+### 2026-06-23 · 知识库文档弹窗预览
+
+- **用户目标**：知识库列表点击文件改为弹窗显示，不在页面下方展开
+- **已完成**：`KnowledgeDocumentModal` 复用 `image-modal`；列表区只保留文档列表
+- **验证**：前端热更新即可验收
+
+### 2026-06-23 · 重启后端
+
+- **用户目标**：重启后端使知识库列表更新生效
+- **已完成**：8001 端口 uvicorn 已重启；API 返回 8 条文档、282 条索引
+
+### 2026-06-23 · Seedance 文档扁平化到知识库根目录
+
+- **用户目标**：知识库页只看到 1 条文档，希望 seedance 整理内容直接进项目、列表可见
+- **原因**：此前放在 `seedance/` 子目录；旧版列表只扫顶层（后端已改 rglob，但扁平更直观）
+- **已完成**：7 份文档复制到 `config/director_knowledge/seedance-01`～`07`；删除空子目录；reindex
+- **验证**：ingest 成功；刷新知识库页应显示 8 条（运镜经验 + 7 份 seedance）
+
+### 2026-06-22 · Seedance 运镜/提示词知识入库
+
+- **用户目标**：从 seedance-20 技能提取可入库的导演运镜与写提示词知识，整理成 md
+- **已完成**：
+  - `config/director_knowledge/seedance/` 共 8 个文件（README + 01～07）
+  - 主题：One-Move 运镜、导演公式、I2V 法则、动作节拍、反空话、类型片模板、中文词汇表
+  - 更新 `config/director_knowledge/README.md` 说明 seedance 子目录
+  - `python -m loop.cli ingest-knowledge --rebuild` → 282 chunks
+- **验证**：ingest 成功；前端「知识库」页可查看 seedance 文档
+- **待办**：用真实剧本 E2E 看导演 Agent 是否引用 seedance 知识
+
+### 2026-06-23 · 项目卡片「更多」菜单优化
+
+- **用户目标**：去掉右侧黑色底；菜单更小；点击其他区域关闭
+- **已完成**：图标悬浮右上角；12px 小菜单；mousedown 点击外部关闭
+
+### 2026-06-23 · 修复项目封面不显示
+
+- **原因**：后端未重启（API 无 poster_url）；中文项目路径在 img URL 未编码
+- **修复**：重启后端；前端 `encodeMediaPath`；已为有机甲等项目生成 `meta/poster.jpg`
+
+### 2026-06-23 · 侧栏项目卡片封面图
+
+- **用户目标**：项目卡片用分镜视频首帧作背景，底部半透明遮罩 + 标题/阶段文字
+- **已完成**：
+  - `backend/project_poster.py`：ffmpeg 截取 S1 首帧 → `meta/poster.jpg`
+  - 分镜生成完成 / 刷新项目列表时自动更新封面
+  - 前端项目卡片 UI 改版
+- **验证**：`pytest tests/test_project_poster.py`
+
+### 2026-06-23 · 知识库/资产库隐藏任务侧栏
+
+- **用户目标**：知识库和资产库页不显示任务状态、日志、最近 API 请求
+- **已完成**：`App.jsx` 在这两个 Tab 下隐藏 `TaskPanel`
+
+### 2026-06-22 · 前端知识库入口与上传页
+
+- **用户目标**：左侧栏单独入口 + 知识库分页；右上上传；下列表可点击查看
+- **已完成**：
+  - 后端 `/api/director-knowledge` 列表/详情/上传/删除/重建索引
+  - 侧栏「知识库」入口；`KnowledgeBasePanel` 页面
+  - 上传后自动 reindex；文档内容预览
+- **验证**：`pytest tests/test_director_knowledge_api.py`
+
+### 2026-06-22 · 导演 Agent（RAG + 分镜自动配置）
+
+- **用户目标**：非导演用户点「生成故事版」时，自动配好每镜运镜/情绪/承接，并写入 project.json
+- **已完成**：
+  - `loop/knowledge/` 入库 + 关键词检索；CLI `ingest-knowledge`
+  - `capabilities/director.py` + `backend/director_apply.py` + `backend/director_pipeline.py`
+  - 接入 `generate_storyboard` 与 `video_to_storyboard` 成功路径（app.py）
+  - `describe_cinematic_options` 仅保留导演语言卡 + RAG 摘要
+  - `build_enhanced_prompt` 主运镜/角度去冲突 + 情绪句重复修复
+  - 分镜卡「AI 已配置运镜」标签；重新生成前自动保存镜头设置
+  - 测试 `test_director_kb.py` / `test_director_plan.py`；文档更新
+- **验证**：`pytest tests/test_director_kb.py tests/test_director_plan.py tests/test_cinematic.py`
+- **待办**：用真实书籍 + 机甲标杆剧本做 E2E 验收；可选 Phase2 向量检索
+
+### 2026-06-23 · 产品方向：不做 PixiJS，聚焦生成质量
+
+- **用户决策**：暂不用 PixiJS，继续完善分镜 / 运镜 / 提示词 / 生成质量
+- **待办优先级**（建议）：
+  1. 重新生成前自动保存镜头设置，或展示「将提交的 prompt 预览」
+  2. 提示词拼接去冲突（主运镜仰拍 vs 角度平视重复）
+  3. 情绪句「服务于服务…」文案修正
+  4. 保存后 API 请求与界面配置一致性验收清单
+
+### 2026-06-23 · 新增 docs/PixiJS调研报告.md
+
+- **用户目标**：基于 PixiJS 2026-06 更新写详细调研（能实现什么、怎么用、与 AnyMovie 关系）
+- **已完成**：`docs/PixiJS调研报告.md`（效果分类、Tab 映射、安装/React 集成、成本风险、分阶段建议）
+
+### 2026-06-22 · 新增 docs/运镜使用文档.md
+
+- **用户目标**：把运镜/镜头设置说明扩展为正式使用文档
+- **已完成**：`docs/运镜使用文档.md`（字段作用、提示词拼装、操作流程、扩展预设、选项摘要）
+- **关联**：前端已补加载 framings / camera_speeds / camera_angles / camera_emotions
+
+### 2026-06-22 · 修复分镜镜头设置编辑被自动刷新覆盖
+
+- **用户问题**：选「仰拍」后几秒又变回「平视」
+- **原因**：页面每 6 秒自动刷新项目数据，未保存的编辑被服务器旧值覆盖
+- **修复**：编辑中标记 dirty，刷新时不重置；角度/景别/速度等改为下拉选择；保存后再同步
+- **验证**：需刷新前端
+
+### 2026-06-22 · 故事版电影语言精简 + 分镜运镜可单独改
+
+- **用户目标**：故事版只保留「导演语言卡」，去掉默认运镜/剧情桥/技术转场；各分镜在分镜列表单独设置
+- **原因**：项目级默认运镜会让所有分镜统一，且保存故事版时反复覆盖单镜设置
+- **已完成**：
+  - `StoryboardPanel`：仅保留导演语言卡 + 说明文案
+  - `merge_shot_cinematic_data`：已有单镜设置不再被项目默认运镜覆盖
+  - 保存导演语言时不再触发 `sync_storyboard_state`（避免重置分镜）
+- **验证**：pytest 通过；需刷新前端
+
+### 2026-06-22 · 修复分镜重新生成忽略新提示词
+
+- **用户问题**：修改分镜提示词后点「重新生成」，视频仍按旧提示词生成
+- **原因**：
+  1. 后端 `/clips/{shot_id}/regenerate` 只传 `prompt` 字符串，丢弃了前端发来的 `prompt_blocks`
+  2. 提示词块编辑器只在失焦时才同步，点按钮时可能还是旧内容
+- **修复**：
+  - `backend/app.py`：`regenerate_clip` 同时传入 `prompt_blocks`
+  - `PromptBlockEditor`：输入时实时同步；用 ref 保存最新 blocks
+  - `ClipCard`：点重新生成前取 ref 里最新 blocks
+- **验证**：pytest 13 passed；后端已重启 8001
+
+### 2026-06-22 · TapNow UI 改版落地
+
+- **用户目标**：按 design.md 将前端改为 TapNow 深色极简风格
+- **已完成**：
+  - 删除 `styles.css` 第 19–20 节「地下城冒险主题」覆盖层（约 750 行）
+  - 新增 `frontend/src/tapnow-overrides.css`（胶囊 Tab、圆角卡片、去扫描线/符文装饰、响应式）
+  - 基础样式：侧栏/按钮/顶栏/Tab/面板/输入框改为 1px 细边框 + 圆角
+  - 全局清理：`text-shadow`、`image-rendering: pixelated`、粗 3px 边框
+- **验证**：`npm run build` 通过；浏览器需 Ctrl+Shift+R 硬刷新
+- **待办**：真机窄屏下五阶段 Tab 横滑体验；个别子组件仍保留小字号可后续微调
+
+### 2026-06-22 · TapNow 设计参考 design.md
+
+- **用户目标**：分析 [TapNow](https://app.tapnow.ai/home) 配色与风格，输出可借鉴的设计文档
+- **已完成**：`docs/design/design.md`（原则、组件规范、与 AnyMovie 对照、完整 CSS Token 表 + 建议 `:root` 块）
+- **范围**：仅文档，未改 `frontend/src/styles.css`
+
+### 2026-06-22 · 修复分镜提示词编辑输入即失焦
+
+- **问题**：分镜 PromptBlockEditor 输入一个字就停止编辑
+- **原因**：文本块 key 含 `text.length`，每输入一字组件重建失焦
+- **修复**：稳定 key；编辑中不写回 state，点击框外 blur 时才提交
+- **验证**：需刷新前端页面
+
+### 2026-06-22 · 修复分镜参考图绑定（宽松标签解析）
+
+- **问题**：生成分镜报「不支持单独传入音频参考」；图片绑定失败
+- **原因**：故事版标签写成 `<location>L1场景名</location>`，旧解析只认 `<location>L1</location>`
+- **修复**：`REF_TAG_RE` 宽松匹配；`collect_shot_ref_ids` 多源回退；错误提示更详细
+- **验证**：`test_voice_assets` 4 passed；后端已重启
+
+### 2026-06-22 · 音色上传 400 与音频预览缓存
+
+- **问题**：上传音色 400；mp3 预览 ERR_CACHE_READ_FAILURE
+- **原因**：音频不符合 2–15 秒 / mp3·wav 限制；浏览器缓存损坏
+- **修复**：上传错误提示更明确；音频 URL 加版本参数；media 接口支持 HEAD + no-cache
+- **验证**：后端已重启
+
+### 2026-06-22 · 修复端口占用 + tasks.py PROJECT_LOCK
+
+- **问题**：8001 端口已被旧后端占用；前端部分操作报错
+- **原因**：重复启动 uvicorn；`backend/tasks.py` 用了 `PROJECT_LOCK` 但未导入
+- **修复**：补 import；结束旧进程并重启后端
+- **验证**：8001 API 返回 200
+
+### 2026-06-22 · 修复后端启动缺少 click
+
+- **问题**：`python -m uvicorn` 报 `ModuleNotFoundError: No module named 'click'`
+- **原因**：本机 Python 环境里 uvicorn 已装，但依赖 click 未装全
+- **修复**：执行 `python -m pip install -r requirements.txt`，补装 click、fastapi 等
+- **验证**：uvicorn 8001 可正常启动
+
+### 2026-06-22 · 视频分析输出对齐故事版格式
+
+- **用户目标**：`config/video_analysis_prompt.md` 输出与故事版相同结构，并打通流水线
+- **已完成**：
+  - 重写 `config/video_analysis_prompt.md`（要求直接输出完整故事版 Markdown）
+  - 新增 `looks_like_storyboard()`、`StoryboardFromVideoAnalysisCapability`（`capabilities/storyboard.py`）
+  - `video.analyze` 校验升级为故事版结构检测
+  - `loop/graphs/video_to_storyboard.py`：analyze 后走 `storyboard.from_video_analysis`，去掉 script 中间步
+  - 新增 `tests/test_storyboard_from_video_analysis.py`
+- **验证**：`test_storyboard_from_video_analysis` 3 passed；`test_loop_engine` 4 passed
+- **待办/风险**：真实视频 API 输出是否稳定满足校验，需有 Key 时 E2E 验证
+
+### 2026-06-18 · 修复 SHOT_MAX_DURATION 未定义
+
+- **问题**：后端 `get_project` 报 `NameError: SHOT_MAX_DURATION`
+- **原因**：重构 app.py 时漏掉常量定义
+- **修复**：补回 `SHOT_MAX_DURATION = cinematic.MAX_LOGICAL_SHOT_SECONDS`
+- **验证**：app 可 import；29 单测通过
+
+### 2026-06-18 · 一键生资产/分镜接 Graph + 产品说明
+
+- **用户目标**：一键生成资产/分镜按钮接 graph；写产品向说明文档
+- **已完成**：
+  - `loop/graphs/media_pipeline.py`：`storyboard_to_assets` / `assets_to_clips` Loop
+  - `backend/app.py`：`generate_assets_via_graph` / `generate_clips_via_graph`
+  - 修复 clips 校验认 `ready` 状态；任务面板展示 loop_run_id / verify_issues
+  - 新增 `docs/产品说明.md`
+- **验证**：pytest 29 passed
+
+### 2026-06-18 · 能力抽象 + Loop Engineering Agent 架构
+
+- **用户目标**：能力抽离、Agent 组合、Loop Engineering 闭环
+- **已完成**：
+  - `capabilities/`：base、registry、storyboard、video_pipeline、media
+  - `loop/engine.py` + `loop/memory.py`；故事版生成迁入 LoopEngine
+  - `loop/graphs/video_to_storyboard.py` 等 4 条 graph
+  - `loop/agents/` Coordinator + Maker/Verifier
+  - `backend/project_store.py`、`backend/tasks.py`；`app.py` 接入 graph
+  - `docs/agent/VISION.md`、`RULES.md`、`.cursor/skills/anymovie-loop/`
+  - `tests/test_loop_engine.py`；requirements 增加 langgraph
+- **验证**：`python -m pytest tests/ -q` → 26 passed
+- **待办/风险**：media capability 仍 lazy import `backend.app`；全链路 graph 需真实 API Key 做 E2E
+
+### 2026-06-18 · 提交到 GitHub AnyMovie 仓库
+
+- **用户目标**：推送到 https://github.com/badboy0080/AnyMovie
+- **已完成**：
+  - `git add` + initial commit（61 文件）
+  - 合并远程已有 MIT LICENSE
+  - `git remote add origin`、分支改为 `main`
+- **验证**：本地 `git status` 干净；`.env`/output 项目数据/node_modules 未纳入提交
+- **待办/风险**：`git push` 失败（Connection reset / 443 连不上），需用户开代理或换网络后重试
 
 ### 2026-06-18 · 整理项目准备上传 GitHub
 

@@ -38,6 +38,24 @@ class VoiceAssetTests(unittest.TestCase):
         self.assertNotIn("V9", updated)
         self.assertEqual(updated.count("<Voice>V2</Voice>"), 1)
 
+    def test_parse_loose_ref_tags_with_descriptive_names(self):
+        content = """
+### S1（5秒）
+
+**旁白**：测试
+
+**画面**：航拍<location>L1机甲冲突区与核心光柱</location>，台上有<product>P1巨型机甲</product>，<role>R1</role>说：'台词'
+"""
+        with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8", delete=False) as temp:
+            temp.write(content)
+            temp_path = Path(temp.name)
+        try:
+            shot = batch_i2v.parse_storyboard_md(temp_path)[0]
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+        self.assertEqual(shot.ref_ids, ["L1", "P1"])
+
     def test_build_request_body_attaches_multiple_voice_references(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

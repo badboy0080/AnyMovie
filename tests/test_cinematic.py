@@ -148,5 +148,30 @@ class CinematicTests(unittest.TestCase):
             self.assertEqual(meta.get("name"), expect_name, f"category={category} id={item_id}")
 
 
+    def test_enhanced_prompt_skips_angle_when_move_implies_angle(self):
+        data = {"cinematic_options": {"director_language_id": "warm_story"}}
+        shot = {
+            "shot_id": "S1",
+            "duration_sec": 10,
+            "prompt": "英雄登场。",
+            "camera_contract": {
+                "framing": "中景",
+                "move_id": "low_angle_move",
+                "speed": "缓慢",
+                "angle": "平视",
+                "emotion": "服务剧情情绪变化",
+            },
+        }
+        prompt = cinematic.build_enhanced_prompt(
+            shot["prompt"],
+            data=data,
+            shot=shot,
+            presets=cinematic.DEFAULT_PRESETS,
+        )
+        self.assertIn("仰拍视角", prompt)
+        self.assertNotIn("平视视角", prompt)
+        self.assertNotIn("镜头服务于服务", prompt)
+
+
 if __name__ == "__main__":
     unittest.main()

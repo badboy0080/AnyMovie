@@ -1,16 +1,17 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import CameraCapsulePicker, { getMetaById, CATEGORY_ICONS } from "./CameraCapsulePicker.jsx";
 
-function TextBlock({ initialValue, onChange, disabled }) {
+function TextBlock({ value, onCommit, disabled }) {
   const ref = useRef(null);
-  const initialized = useRef(false);
+  const isEditing = useRef(false);
 
   useEffect(() => {
-    if (ref.current && !initialized.current) {
-      ref.current.textContent = initialValue || "";
-      initialized.current = true;
+    if (isEditing.current || !ref.current) return;
+    const next = value || "";
+    if (ref.current.textContent !== next) {
+      ref.current.textContent = next;
     }
-  }, [initialValue]);
+  }, [value]);
 
   return (
     <span
@@ -18,7 +19,16 @@ function TextBlock({ initialValue, onChange, disabled }) {
       contentEditable={!disabled}
       suppressContentEditableWarning
       className="prompt-text-block"
-      onInput={(e) => onChange(e.currentTarget.textContent)}
+      onFocus={() => {
+        isEditing.current = true;
+      }}
+      onInput={(e) => {
+        onCommit(e.currentTarget.textContent || "");
+      }}
+      onBlur={(e) => {
+        isEditing.current = false;
+        onCommit(e.currentTarget.textContent || "");
+      }}
     />
   );
 }
@@ -148,13 +158,23 @@ function mergeAdjacentText(blocks) {
   return merged;
 }
 
-export default function PromptBlockEditor({ value, onChange, presets, disabled }) {
+export default function PromptBlockEditor({ value, onChange, presets, disabled, blocksRef }) {
   const [showPicker, setShowPicker] = useState(false);
   const blocks = useMemo(() => normalizeBlocks(value), [value]);
 
   function commit(newBlocks) {
-    onChange(mergeAdjacentText(newBlocks));
+    const merged = mergeAdjacentText(newBlocks);
+    if (blocksRef) {
+      blocksRef.current = merged;
+    }
+    onChange(merged);
   }
+
+  useEffect(() => {
+    if (blocksRef) {
+      blocksRef.current = blocks;
+    }
+  }, [blocks, blocksRef]);
 
   function addCapsule(category, id) {
     const newBlocks = [
@@ -202,14 +222,14 @@ export default function PromptBlockEditor({ value, onChange, presets, disabled }
         {blocks.map((b, i) =>
           b.type === "text" ? (
             <TextBlock
-              key={`t-${i}-${b.text.length}`}
-              initialValue={b.text}
-              onChange={(t) => updateText(i, t)}
+              key={`text-${i}`}
+              value={b.text}
+              onCommit={(t) => updateText(i, t)}
               disabled={disabled}
             />
           ) : (
             <Capsule
-              key={`c-${i}-${b.category}-${b.id}`}
+              key={`capsule-${i}-${b.category}-${b.id}`}
               block={b}
               presets={presets}
               onChange={(cat, id) => changeCapsule(i, cat, id)}

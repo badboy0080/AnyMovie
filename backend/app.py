@@ -17,13 +17,13 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS_DIR = ROOT / "output" / "projects"
 DELETED_PROJECTS_DIR = ROOT / "output" / "deleted-projects"
-TEMPLATE_STORYBOARD = ROOT / "xyq_storyboard.md"
+TEMPLATE_STORYBOARD = ROOT / "scripts" / "dev" / "xyq" / "xyq_storyboard.md"
 STORYBOARD_SYSTEM_PROMPT = ROOT / "config" / "storyboard_system_prompt.md"
 
 sys.path.insert(0, str(ROOT))
@@ -33,6 +33,36 @@ from seedance import generate_characters  # noqa: E402
 from seedance import storyboard_edit  # noqa: E402
 from seedance import video_analyze  # noqa: E402
 from seedance import video_sources  # noqa: E402
+
+from backend import project_store as ps  # noqa: E402
+from backend import tasks as bg_tasks  # noqa: E402
+from backend.paths import (  # noqa: E402
+    CLIP_MAX_DURATION,
+    CLIP_MIN_DURATION,
+    DEFAULT_ASPECT_RATIO,
+    VALID_ASPECT_RATIOS,
+)
+from capabilities.storyboard import (  # noqa: E402
+    describe_cinematic_options,
+    generate_storyboard_with_ark,
+    load_ark_key,
+    load_storyboard_system_prompt,
+    parse_reference_assets_from_text,
+    parse_shots_from_text,
+    referenced_asset_ids,
+    repair_storyboard_tail_with_ark,
+    should_repair_storyboard_tail,
+    storyboard_max_product_assets,
+    validate_generated_storyboard,
+    visual_has_spoken_line,
+)
+from capabilities.storyboard_constraints import (  # noqa: E402
+    describe_project_constraints,
+    normalize_aspect_ratio,
+    parse_storyboard_total_duration,
+    project_aspect_ratio,
+    validate_project_constraints,
+)
 
 app = FastAPI(title="本地视频生成工作台")
 app.add_middleware(
@@ -45,14 +75,10 @@ app.add_middleware(
 
 PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
 DELETED_PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
-PROJECT_LOCK = threading.Lock()
-PROJECT_FILE_LOCKS: dict[str, threading.RLock] = {}
-RUNNING_TASKS: dict[str, threading.Thread] = {}
-CLIP_MIN_DURATION = 5
-CLIP_MAX_DURATION = 15
+PROJECT_LOCK = ps.PROJECT_LOCK
+PROJECT_FILE_LOCKS = ps.PROJECT_FILE_LOCKS
+RUNNING_TASKS = bg_tasks.RUNNING_TASKS
 SHOT_MAX_DURATION = cinematic.MAX_LOGICAL_SHOT_SECONDS
-VALID_ASPECT_RATIOS = frozenset({"9:16", "16:9", "3:4", "4:3"})
-DEFAULT_ASPECT_RATIO = "16:9"
 
 
 class CreateProjectRequest(BaseModel):
@@ -327,18 +353,23 @@ def transition_lookup(data: dict[str, Any], shot_id: str) -> tuple[dict[str, Any
 
 def merge_shot_cinematic_data(data: dict[str, Any], shots: list[dict[str, Any]]) -> list[dict[str, Any]]:
     existing = {shot.get("shot_id"): shot for shot in data.get("shots", [])}
-    options = cinematic.normalize_options(data.get("cinematic_options"))
     merged = []
     for shot in shots:
         item = dict(shot)
         old = existing.get(item["shot_id"], {})
-        item["camera_contract"] = {
-            **cinematic.default_camera_contract(options["default_camera_move_id"]),
-            **(old.get("camera_contract") or {}),
-        }
+        old_contract = old.get("camera_contract") or {}
+        if old_contract:
+            item["camera_contract"] = {
+                **cinematic.default_camera_contract(),
+                **{k: str(v) for k, v in old_contract.items() if v is not None and str(v).strip()},
+            }
+        else:
+            item["camera_contract"] = cinematic.default_camera_contract()
         item["continuity_in"] = old.get("continuity_in", "")
         item["continuity_out"] = old.get("continuity_out", "")
-        item["technical_transition_id"] = old.get("technical_transition_id") or options["default_technical_transition_id"]
+        item["technical_transition_id"] = old.get("technical_transition_id") or "cut"
+        if old.get("director_notes"):
+            item["director_notes"] = old.get("director_notes")
         item["long_shot"] = bool(old.get("long_shot") or int(item.get("duration_sec", 0)) > CLIP_MAX_DURATION)
         prev_transition, next_transition = transition_lookup({**data, "shots": shots}, item["shot_id"])
         if prev_transition and prev_transition.get("continuity_in"):
@@ -362,7 +393,7 @@ def set_task(path: Path, name: str, status: str, message: str = "", **extra: Any
             item.setdefault("started_at", now())
             item["finished_at"] = ""
             item["error"] = ""
-        if status in {"succeeded", "failed", "stale"}:
+        if status in {"succeeded", "failed", "stale", "needs_human"}:
             item["finished_at"] = now()
         if status == "failed":
             item["error"] = message
@@ -441,26 +472,7 @@ def mark_stale_tasks(project_id: str, path: Path) -> None:
 
 
 def run_background(project_id: str, task_name: str, fn) -> dict[str, str]:
-    key = task_key(project_id, task_name)
-    with PROJECT_LOCK:
-        thread = RUNNING_TASKS.get(key)
-        if thread and thread.is_alive():
-            return {"status": "running", "message": "任务已在运行"}
-
-        def runner() -> None:
-            path = PROJECTS_DIR / project_id
-            try:
-                set_task(path, task_name, "running", "执行中", local_task_key=key)
-                fn(path)
-                set_task(path, task_name, "succeeded", "完成")
-            except Exception as exc:  # noqa: BLE001
-                set_task(path, task_name, "failed", str(exc))
-                append_log(path, f"[失败] {task_name}: {exc}")
-
-        thread = threading.Thread(target=runner, daemon=True)
-        RUNNING_TASKS[key] = thread
-        thread.start()
-        return {"status": "started", "message": "任务已开始"}
+    return bg_tasks.run_background(project_id, task_name, fn)
 
 
 def enrich_project(data: dict[str, Any]) -> dict[str, Any]:
@@ -685,14 +697,20 @@ def supported_audio_ext(path: Path) -> str:
 def probe_audio_file(file_path: Path) -> dict[str, Any]:
     if file_path.stat().st_size > 15 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="单个音频不能超过 15MB")
-    probe = ffprobe_streams(file_path)
+    try:
+        probe = ffprobe_streams(file_path)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=f"无法解析音频：{exc}") from exc
     streams = probe.get("streams") or []
     has_audio = any(stream.get("codec_type") == "audio" for stream in streams)
     if not has_audio:
         raise HTTPException(status_code=400, detail="上传文件没有可识别音频流")
     duration = float((probe.get("format") or {}).get("duration") or 0)
     if duration < 2 or duration > 15:
-        raise HTTPException(status_code=400, detail="音频时长必须在 2-15 秒之间")
+        raise HTTPException(
+            status_code=400,
+            detail=f"音频时长必须在 2-15 秒之间（当前约 {duration:.1f} 秒）",
+        )
     return {"has_audio": True, "duration": duration, "size": file_path.stat().st_size}
 
 
@@ -758,292 +776,6 @@ def sync_storyboard_state(path: Path) -> None:
     write_project(path, data)
 
 
-def load_ark_key() -> str:
-    generate_characters.load_ark_api_key()
-    return os.environ.get("ARK_API_KEY", "")
-
-
-def load_storyboard_system_prompt() -> str:
-    if not STORYBOARD_SYSTEM_PROMPT.is_file():
-        raise RuntimeError(f"未找到故事版 systemPrompt 配置：{STORYBOARD_SYSTEM_PROMPT}")
-    return STORYBOARD_SYSTEM_PROMPT.read_text(encoding="utf-8").strip()
-
-
-def storyboard_max_product_assets() -> int:
-    prompt = load_storyboard_system_prompt()
-    match = re.search(r"max_product_assets\s*:\s*(\d+)", prompt)
-    if not match:
-        raise RuntimeError("storyboard_system_prompt.md 缺少配置项：max_product_assets")
-    return int(match.group(1))
-
-
-def parse_reference_assets_from_text(content: str) -> dict[str, dict[str, str]]:
-    with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8", delete=False) as temp:
-        temp.write(content)
-        temp_path = Path(temp.name)
-    try:
-        return generate_characters.parse_reference_assets(temp_path)
-    finally:
-        temp_path.unlink(missing_ok=True)
-
-
-def parse_shots_from_text(content: str) -> list[dict[str, Any]]:
-    with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8", delete=False) as temp:
-        temp.write(content)
-        temp_path = Path(temp.name)
-    try:
-        shots = batch_i2v.parse_storyboard_md(temp_path)
-        return [
-            {
-                "shot_id": shot.shot_id,
-                "ref_ids": shot.ref_ids,
-                "voice_ids": shot.voice_ids,
-            }
-            for shot in shots
-        ]
-    finally:
-        temp_path.unlink(missing_ok=True)
-
-
-def visual_has_spoken_line(visual_text: str) -> bool:
-    """画面描述里是否包含台词/旁白（兼容模板常用的单引号写法）。"""
-    if re.search(r"说[：:]", visual_text):
-        return True
-    if re.search(r"<role>[^<]+</role>\s*说", visual_text):
-        return True
-    return False
-
-
-def validate_generated_storyboard(content: str, project_data: dict[str, Any] | None = None) -> list[str]:
-    issues: list[str] = []
-    required_sections = {
-        "## 分镜明细": "缺少“## 分镜明细”",
-        "## 各镜详情": "缺少“## 各镜详情”",
-        "## 参考素材清单": "缺少“## 参考素材清单”",
-        "### 角色": "参考素材清单缺少“### 角色”",
-        "### 场景": "参考素材清单缺少“### 场景”",
-        "### 道具": "参考素材清单缺少“### 道具”",
-        "### BGM": "缺少“### BGM”",
-    }
-    for marker, message in required_sections.items():
-        if marker not in content:
-            issues.append(message)
-
-    assets = parse_reference_assets_from_text(content)
-    groups = {"role": [], "location": [], "product": []}
-    for asset in assets.values():
-        groups.setdefault(asset.get("kind", ""), []).append(asset)
-
-    if not groups["role"]:
-        issues.append("参考素材清单里没有可解析的角色 R 编号")
-    if not groups["location"]:
-        issues.append("参考素材清单里没有可解析的场景 L 编号")
-    if not groups["product"]:
-        issues.append("参考素材清单里没有可解析的道具 P 编号")
-    max_products = storyboard_max_product_assets()
-    if len(groups["product"]) > max_products:
-        issues.append(f"参考素材清单里的道具超过 {max_products} 个")
-
-    for label, items in (("角色", groups["role"]), ("场景", groups["location"]), ("道具", groups["product"])):
-        missing = [item["asset_id"] for item in items if not item.get("description", "").strip()]
-        if missing:
-            issues.append(f"{label} {', '.join(missing)} 缺少可直接生图的描述词")
-
-    asset_ids = set(assets)
-    shots = parse_shots_from_text(content)
-    missing_refs = sorted(
-        {
-            ref_id
-            for shot in shots
-            for ref_id in shot.get("ref_ids", [])
-            if ref_id != "R1" and ref_id not in asset_ids
-        },
-        key=lambda item: (item[0], int(item[1:]) if item[1:].isdigit() else 9999),
-    )
-    if missing_refs:
-        issues.append(f"分镜画面引用了参考素材清单中不存在的编号：{', '.join(missing_refs)}")
-
-    shot_blocks = re.finditer(r"###\s+(S\d+).*?(?=\n###\s+S\d+|\n##\s+参考素材清单|\Z)", content, re.DOTALL)
-    for match in shot_blocks:
-        shot_id = match.group(1)
-        block = match.group(0)
-        narration = re.search(r"\*\*旁白\*\*：(.+?)(?=\n\n|\n\*\*画面\*\*：|\Z)", block, re.DOTALL)
-        visual = re.search(r"\*\*画面\*\*：(.+?)(?=\n\n|\n###|\Z)", block, re.DOTALL)
-        if narration and narration.group(1).strip() and visual:
-            visual_text = visual.group(1)
-            if not visual_has_spoken_line(visual_text):
-                issues.append(f"{shot_id} 的画面描述缺少“XX说：台词/旁白文案”")
-
-    if project_data:
-        issues.extend(validate_project_constraints(content, project_data))
-
-    return issues
-
-
-def should_repair_storyboard_tail(issues: list[str]) -> bool:
-    markers = ("参考素材清单", "### BGM", "不存在的编号")
-    return any(any(marker in issue for marker in markers) for issue in issues)
-
-
-def referenced_asset_ids(content: str) -> dict[str, list[str]]:
-    patterns = {
-        "role": r"<role>(R\d+)</role>",
-        "location": r"<location>(L\d+)</location>",
-        "product": r"<product>(P\d+)</product>",
-    }
-    result: dict[str, list[str]] = {}
-    for kind, pattern in patterns.items():
-        seen = []
-        for asset_id in re.findall(pattern, content):
-            if asset_id == "R1" or asset_id in seen:
-                continue
-            seen.append(asset_id)
-        result[kind] = seen
-    return result
-
-
-def repair_storyboard_tail_with_ark(content: str, title: str, model: str, api_key: str) -> str:
-    refs = referenced_asset_ids(content)
-    required = {
-        "角色": refs.get("role", []),
-        "场景": refs.get("location", []),
-        "道具": refs.get("product", []),
-    }
-    body = {
-        "model": model,
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    "你是故事版格式修复助手。只补齐 Markdown 文末缺失的素材清单和 BGM，"
-                    "不要改写已有分镜，不要解释，不要写代码块。"
-                ),
-            },
-            {
-                "role": "user",
-                "content": (
-                    f"标题：{title}\n\n"
-                    f"已有故事版草稿：\n{content[-14000:]}\n\n"
-                    "请只输出下面这些章节，并严格使用这个顺序：\n"
-                    "## 参考素材清单\n### 角色\n### 场景\n### 道具\n### BGM\n## 使用说明\n\n"
-                    f"必须覆盖这些已在分镜画面里引用的编号：{json.dumps(required, ensure_ascii=False)}。\n"
-                    "条目格式必须是：\n"
-                    "- **R2 角色名**：`assets/project/R2.jpg`\n  - 可直接生图的完整描述词。\n"
-                    "- **L1 场景名**：`assets/project/L1.jpg`\n  - 可直接生图的完整描述词。\n"
-                    "- **P1 道具名**：`assets/project/P1.jpg`\n  - 可直接生图的完整描述词。\n"
-                    "R1 是旁白员，不要放入角色资产。"
-                ),
-            },
-        ],
-        "temperature": 0.25,
-    }
-    req = urllib.request.Request(
-        "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
-        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        method="POST",
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-    )
-    with batch_i2v.urlopen_with_retry(req, timeout=180, label="故事版补全") as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    tail = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-    if not tail:
-        return content
-    cleaned = re.sub(r"\n##\s+参考素材清单[\s\S]*$", "", content).rstrip()
-    return f"{cleaned}\n\n{tail}\n"
-
-
-def describe_cinematic_options(options: dict[str, Any]) -> str:
-    presets = cinematic.load_presets(ROOT)
-    normalized = cinematic.normalize_options(options)
-    language = cinematic.find_by_id(presets["director_languages"], normalized["director_language_id"])
-    camera_move = cinematic.find_by_id(presets["camera_moves"], normalized["default_camera_move_id"])
-    bridge = cinematic.find_by_id(presets["story_bridges"], normalized["default_story_bridge_id"])
-    technical = cinematic.find_by_id(presets["technical_transitions"], normalized["default_technical_transition_id"])
-    return (
-        "电影语言设置：\n"
-        f"- 导演语言卡：{language.get('name', '温情生活')}，{language.get('prompt', '')}\n"
-        f"- 默认主运镜：{camera_move.get('name', '缓慢推近')}，{camera_move.get('prompt', '')}\n"
-        f"- 默认剧情镜头桥：{bridge.get('name', '无剧情镜头桥')}，结尾：{bridge.get('out', '')} 开头：{bridge.get('in', '')}\n"
-        f"- 默认技术转场：{technical.get('name', '直接切')}，{technical.get('prompt', '')}\n"
-        "分镜生成时必须遵守：每镜只允许一个主运镜；每镜只安排一个主要动作或一个主要情绪变化；"
-        "相邻分镜有剧情关系时，优先设计剧情镜头桥。"
-    )
-
-
-def generate_storyboard_with_ark(
-    script: str,
-    title: str,
-    *,
-    cinematic_options: dict[str, Any] | None = None,
-    project_constraints: str = "",
-    project_data: dict[str, Any] | None = None,
-    draft_path: Path | None = None,
-) -> str:
-    api_key = load_ark_key()
-    if not api_key:
-        raise RuntimeError("未找到 ARK_API_KEY")
-    model = os.environ.get("ARK_LLM_MODEL", "doubao-seed-1-6-250615")
-    template = TEMPLATE_STORYBOARD.read_text(encoding="utf-8") if TEMPLATE_STORYBOARD.is_file() else ""
-    system = load_storyboard_system_prompt()
-    constraint_block = f"{project_constraints}\n\n" if project_constraints.strip() else ""
-    base_user = (
-        f"标题：{title}\n\n"
-        f"{constraint_block}"
-        f"参考模板 xyq_storyboard.md：\n{template[:16000]}\n\n"
-        f"{describe_cinematic_options(cinematic_options or {})}\n\n"
-        "请按 systemPrompt 和参考模板结构生成新故事版。\n\n"
-        f"新剧本：\n{script}"
-    )
-    last_issues: list[str] = []
-    last_content = ""
-    max_attempts = int(os.environ.get("ARK_STORYBOARD_ATTEMPTS", "3"))
-    for attempt in range(max_attempts):
-        user = base_user
-        if last_issues:
-            user += "\n\n上一次输出没有通过格式检查，请修复这些问题后重新输出完整 Markdown：\n- " + "\n- ".join(last_issues)
-        body = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            "temperature": 0.45,
-        }
-        req = urllib.request.Request(
-            "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
-            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-            method="POST",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        )
-        try:
-            with batch_i2v.urlopen_with_retry(req, timeout=240, label="故事版") as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"故事版生成失败 HTTP {exc.code}: {detail}") from exc
-        except urllib.error.URLError as exc:
-            raise RuntimeError(
-                f"故事版生成网络错误: {exc.reason}。请检查网络后重试。"
-            ) from exc
-        content = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-        if not content:
-            raise RuntimeError(f"故事版生成未返回内容: {json.dumps(data, ensure_ascii=False)[:500]}")
-        last_content = content
-        last_issues = validate_generated_storyboard(content, project_data)
-        if not last_issues:
-            return content
-        if should_repair_storyboard_tail(last_issues):
-            repaired = repair_storyboard_tail_with_ark(content, title, model, api_key)
-            repaired_issues = validate_generated_storyboard(repaired, project_data)
-            if not repaired_issues:
-                return repaired
-            last_content = repaired
-            last_issues = repaired_issues
-    if draft_path and last_content:
-        draft_path.write_text(last_content, encoding="utf-8")
-        raise RuntimeError("故事版生成结果不符合模板要求：" + "；".join(last_issues))
-
-
 def project_source_dir(path: Path) -> Path:
     folder = path / "source"
     folder.mkdir(parents=True, exist_ok=True)
@@ -1077,167 +809,46 @@ def save_source_video_upload(path: Path, upload: UploadFile) -> Path:
 
 
 def generate_storyboard_from_video(project_path: Path) -> None:
+    """爆款视频 → 故事版（LangGraph + Capability Loop）。"""
     data = read_project(project_path)
-    api_key = load_ark_key()
-    if not api_key:
-        raise RuntimeError("未找到 ARK_API_KEY")
+    project_id = data.get("id") or project_path.name
+    from loop.graphs.video_to_storyboard import run_video_to_storyboard
 
-    source_dir = project_source_dir(project_path)
-    video_path = resolve_source_video_path(data)
-    platform = data.get("source_platform") or video_sources.PLATFORM_UNKNOWN
-    source_url = data.get("source_video_url") or ""
+    final = run_video_to_storyboard(project_id, project_path)
+    if final.get("verify_passed"):
+        sync_storyboard_state(project_path)
+        try:
+            from backend.director_pipeline import run_director_plan_for_project
 
-    if not video_path or not video_path.is_file():
-        if source_url:
-            set_task(project_path, "video_to_storyboard", "running", "正在下载视频…")
-            append_log(project_path, f"开始下载视频：{source_url}")
-            append_api_request(
-                project_path,
-                {"stage": "video_download", "url": source_url, "status": "submitted"},
-            )
-            try:
-                result = video_sources.download_video(source_url, source_dir)
-            except Exception as exc:
-                append_api_request(
-                    project_path,
-                    {"stage": "video_download", "url": source_url, "status": "failed", "error": str(exc)},
-                )
-                raise RuntimeError(f"视频下载失败：{exc}") from exc
-            video_path = result.video_path
-            platform = result.platform
-            data = read_project(project_path)
-            data["source_platform"] = platform
-            data["source_video_url"] = result.url
-            data["source_video_path"] = rel(video_path)
-            if not data.get("title") or data.get("title") == data.get("id", "").rsplit("-", 1)[0]:
-                data["title"] = result.title[:80] or data.get("title", "未命名项目")
-            data.setdefault("video_analysis", {})["source_title"] = result.title
-            data["video_analysis"]["duration_sec"] = result.duration_sec
-            write_project(project_path, data)
-            append_api_request(
-                project_path,
-                {
-                    "stage": "video_download",
-                    "url": result.url,
-                    "platform": platform,
-                    "title": result.title,
-                    "status": "succeeded",
-                },
-            )
-            append_log(project_path, f"视频已下载：{result.title}")
-        else:
-            raise RuntimeError("未找到本地视频。请先粘贴链接或上传 mp4 文件。")
-
-    set_task(project_path, "video_to_storyboard", "running", "正在 AI 分析视频…")
-    append_log(project_path, "开始视频内容分析")
-    append_api_request(
-        project_path,
-        {"stage": "video_analyze", "model": video_analyze.video_model(), "status": "submitted"},
-    )
-    try:
-        constraint_hint = describe_project_constraints(data)
-        analysis = video_analyze.analyze_video_file(
-            api_key,
-            video_path,
-            work_dir=source_dir,
-            extra_instruction=constraint_hint,
-        )
-    except Exception as exc:
-        append_api_request(
-            project_path,
-            {"stage": "video_analyze", "status": "failed", "error": str(exc)},
-        )
-        raise
-    analysis_path = source_dir / "analysis.md"
-    analysis_path.write_text(analysis.text, encoding="utf-8")
-    data = read_project(project_path)
-    data["video_analysis"] = {
-        **(data.get("video_analysis") or {}),
-        "model": analysis.model,
-        "file_id": analysis.file_id,
-        "fps": analysis.fps,
-        "preview": analysis.text[:1200],
-        "path": rel(analysis_path),
-    }
-    write_project(project_path, data)
-    append_api_request(
-        project_path,
-        {
-            "stage": "video_analyze",
-            "model": analysis.model,
-            "status": "succeeded",
-            "response_preview": analysis.text[:1200],
-        },
-    )
-    append_log(project_path, "视频分析完成，开始生成故事版")
-
-    script = video_sources.build_script_from_analysis(
-        analysis.text,
-        title=data.get("title", "未命名项目"),
-        platform=platform,
-        source_url=source_url,
-    )
-    (project_path / "script.txt").write_text(script, encoding="utf-8")
-
-    set_task(project_path, "video_to_storyboard", "running", "正在生成故事版…")
-    model = os.environ.get("ARK_LLM_MODEL", "doubao-seed-1-6-250615")
-    append_api_request(
-        project_path,
-        {
-            "stage": "storyboard",
-            "model": model,
-            "title": data["title"],
-            "prompt": script[:2000],
-            "status": "submitted",
-            "source": "video_analysis",
-        },
-    )
-    try:
-        storyboard = generate_storyboard_with_ark(
-            script,
-            data["title"],
-            cinematic_options=data.get("cinematic_options"),
-            project_constraints=describe_project_constraints(data),
-            project_data=data,
-            draft_path=project_path / "storyboard.md",
-        )
-    except Exception as exc:
-        draft = project_path / "storyboard.md"
-        if draft.is_file():
-            append_log(project_path, "故事版未通过校验，已保存草稿到 storyboard.md")
-            try:
-                sync_storyboard_state(project_path)
-            except Exception:
-                pass
+            run_director_plan_for_project(project_path, run_id=str(final.get("loop_run_id") or "video_to_storyboard"))
+        except Exception as exc:
+            append_log(project_path, f"导演规划失败（故事版仍可用）：{exc}")
+        model = os.environ.get("ARK_LLM_MODEL", "doubao-seed-1-6-250615")
+        storyboard = (project_path / "storyboard.md").read_text(encoding="utf-8")
         append_api_request(
             project_path,
             {
                 "stage": "storyboard",
                 "model": model,
-                "title": data["title"],
-                "status": "failed",
-                "error": str(exc),
+                "title": data.get("title"),
+                "status": "succeeded",
+                "response_preview": storyboard[:1200],
                 "source": "video_analysis",
+                "loop_run_id": final.get("loop_run_id"),
             },
         )
-        raise
-    (project_path / "storyboard.md").write_text(storyboard, encoding="utf-8")
-    data = read_project(project_path)
-    data["stage"] = "storyboard"
-    write_project(project_path, data)
-    sync_storyboard_state(project_path)
-    append_api_request(
-        project_path,
-        {
-            "stage": "storyboard",
-            "model": model,
-            "title": data["title"],
-            "status": "succeeded",
-            "response_preview": storyboard[:1200],
-            "source": "video_analysis",
-        },
-    )
-    append_log(project_path, "爆款视频已转为故事版")
+        return
+    if final.get("errors"):
+        raise RuntimeError("; ".join(final["errors"]))
+    issues = final.get("issues") or []
+    draft = project_path / "storyboard.md"
+    if draft.is_file():
+        append_log(project_path, "故事版未通过校验，已保存草稿到 storyboard.md")
+        try:
+            sync_storyboard_state(project_path)
+        except Exception:
+            pass
+    raise RuntimeError("故事版生成结果不符合模板要求：" + "；".join(issues))
 
 
 def asset_next_path(path: Path, asset_id: str, ext: str = "png") -> Path:
@@ -1488,6 +1099,24 @@ def generate_asset_version(path: Path, asset_id: str, prompt: str) -> None:
     )
 
 
+def generate_assets_via_graph(path: Path) -> None:
+    """资产 Tab「一键生成」→ storyboard_to_assets Loop Graph。"""
+    data = read_project(path)
+    project_id = data.get("id") or path.name
+    from loop.graphs.storyboard_to_assets import run_storyboard_to_assets
+
+    run_storyboard_to_assets(project_id, path)
+
+
+def generate_clips_via_graph(path: Path) -> None:
+    """分镜 Tab「一键生成」→ assets_to_clips Loop Graph。"""
+    data = read_project(path)
+    project_id = data.get("id") or path.name
+    from loop.graphs.assets_to_clips import run_assets_to_clips
+
+    run_assets_to_clips(project_id, path)
+
+
 def generate_all_assets(path: Path) -> None:
     sync_storyboard_state(path)
     data = read_project(path)
@@ -1512,11 +1141,29 @@ def get_current_asset_path(data: dict[str, Any], asset_id: str) -> str | None:
 def extract_ref_ids_from_prompt(prompt: str) -> list[str]:
     ref_ids = []
     seen = set()
-    for _kind, asset_id in batch_i2v.REF_TAG_RE.findall(prompt):
+    for asset_id in batch_i2v.REF_TAG_RE.findall(prompt):
+        asset_id = asset_id.upper()
         if asset_id == "R1" or asset_id in seen:
             continue
         seen.add(asset_id)
         ref_ids.append(asset_id)
+    return ref_ids
+
+
+def collect_shot_ref_ids(path: Path, shot_id: str, prompt: str) -> list[str]:
+    """从 prompt、故事版或项目快照收集参考资产编号。"""
+    ref_ids = extract_ref_ids_from_prompt(prompt)
+    if ref_ids:
+        return ref_ids
+    storyboard = path / "storyboard.md"
+    if storyboard.is_file():
+        sb_shot = next((item for item in batch_i2v.parse_storyboard_md(storyboard) if item.shot_id == shot_id), None)
+        if sb_shot and sb_shot.ref_ids:
+            return list(sb_shot.ref_ids)
+    data = read_project(path)
+    shot_data = next((item for item in data.get("shots", []) if item.get("shot_id") == shot_id), None)
+    if shot_data and shot_data.get("ref_ids"):
+        return list(shot_data["ref_ids"])
     return ref_ids
 
 
@@ -1591,7 +1238,7 @@ def build_shot_for_project(
         if rendered.strip():
             visual_prompt = rendered
     shot.prompt = visual_prompt
-    shot.ref_ids = extract_ref_ids_from_prompt(visual_prompt)
+    shot.ref_ids = collect_shot_ref_ids(path, shot_id, visual_prompt)
     shot.voice_ids = extract_voice_ids_from_prompt(visual_prompt)
     data = read_project(path)
     duration = data.get("shot_overrides", {}).get(shot_id, {}).get("duration_sec")
@@ -1717,6 +1364,9 @@ def save_clip_success(
         }
     )
     clip["segments"] = segments or []
+    from backend.project_poster import maybe_refresh_poster
+
+    maybe_refresh_poster(path, data, persist=False)
     write_project(path, data)
 
 
@@ -2168,12 +1818,16 @@ def list_projects() -> dict[str, Any]:
             data = read_project(item)
             mark_stale_tasks(data["id"], item)
             data = read_project(item)
+            from backend.project_poster import maybe_refresh_poster
+
+            poster_path = maybe_refresh_poster(item, data, persist=True)
             projects.append(
                 {
                     "id": data["id"],
                     "title": data["title"],
                     "stage": data.get("stage", "draft"),
                     "updated_at": data.get("updated_at", ""),
+                    "poster_url": media_url(poster_path),
                 }
             )
     return {"projects": projects}
@@ -2347,6 +2001,12 @@ def generate_storyboard(project_id: str) -> dict[str, str]:
         data["stage"] = "storyboard"
         write_project(project_path, data)
         sync_storyboard_state(project_path)
+        try:
+            from backend.director_pipeline import run_director_plan_for_project
+
+            run_director_plan_for_project(project_path, run_id="storyboard_generate")
+        except Exception as exc:
+            append_log(project_path, f"导演规划失败（故事版仍可用）：{exc}")
         append_api_request(
             project_path,
             {
@@ -2393,18 +2053,19 @@ def update_cinematic_options(project_id: str, req: CinematicOptionsUpdate) -> di
     data = read_project(path)
     data["cinematic_options"] = cinematic.normalize_options({**data.get("cinematic_options", {}), **payload})
     write_project(path, data)
-    if (path / "storyboard.md").is_file():
-        sync_storyboard_state(path)
-    append_log(path, "电影语言设置已保存")
+    append_log(path, "导演语言设置已保存")
     return enrich_project(read_project(path))
 
 
 @app.put("/api/projects/{project_id}/shots/{shot_id}/cinematic")
 def update_shot_cinematic(project_id: str, shot_id: str, req: ShotCinematicUpdate) -> dict[str, Any]:
     path = project_dir(project_id)
-    sync_storyboard_state(path)
     data = read_project(path)
     shot = next((item for item in data.get("shots", []) if item.get("shot_id") == shot_id), None)
+    if not shot:
+        sync_storyboard_state(path)
+        data = read_project(path)
+        shot = next((item for item in data.get("shots", []) if item.get("shot_id") == shot_id), None)
     if not shot:
         raise HTTPException(status_code=404, detail=f"未找到分镜 {shot_id}")
     if req.camera_contract:
@@ -2463,6 +2124,42 @@ def update_transition(project_id: str, from_shot_id: str, to_shot_id: str, req: 
 @app.get("/api/asset-library")
 def get_asset_library() -> dict[str, Any]:
     return asset_library()
+
+
+@app.get("/api/director-knowledge")
+def get_director_knowledge() -> dict[str, Any]:
+    from backend import director_knowledge_service as dk
+
+    return dk.list_knowledge_overview()
+
+
+@app.get("/api/director-knowledge/{doc_id:path}")
+def get_director_knowledge_document(doc_id: str) -> dict[str, Any]:
+    from backend import director_knowledge_service as dk
+
+    return dk.read_document(doc_id)
+
+
+@app.post("/api/director-knowledge/upload")
+async def upload_director_knowledge(file: UploadFile = File(...)) -> dict[str, Any]:
+    from backend import director_knowledge_service as dk
+
+    content = await file.read()
+    return dk.save_upload_bytes(file.filename or "document.md", content)
+
+
+@app.delete("/api/director-knowledge/{doc_id:path}")
+def delete_director_knowledge_document(doc_id: str) -> dict[str, str]:
+    from backend import director_knowledge_service as dk
+
+    return dk.delete_document(doc_id)
+
+
+@app.post("/api/director-knowledge/reindex")
+def reindex_director_knowledge() -> dict[str, Any]:
+    from backend import director_knowledge_service as dk
+
+    return dk.reindex_knowledge()
 
 
 @app.post("/api/projects/{project_id}/voices/upload")
@@ -2551,7 +2248,7 @@ def apply_storyboard_voices(project_id: str, req: ApplyVoicesRequest) -> dict[st
 @app.post("/api/projects/{project_id}/assets/generate")
 def generate_assets(project_id: str) -> dict[str, str]:
     project_dir(project_id)
-    return run_background(project_id, "assets_generate", generate_all_assets)
+    return run_background(project_id, "assets_generate", generate_assets_via_graph)
 
 
 @app.post("/api/projects/{project_id}/assets/{asset_id}/regenerate")
@@ -2606,7 +2303,7 @@ def activate_asset(project_id: str, asset_id: str, version: int) -> dict[str, An
 @app.post("/api/projects/{project_id}/clips/generate")
 def generate_clips(project_id: str) -> dict[str, str]:
     project_dir(project_id)
-    return run_background(project_id, "clips_generate", generate_all_clips)
+    return run_background(project_id, "clips_generate", generate_clips_via_graph)
 
 
 def migrate_shot_project_data(path: Path, renames: list[tuple[str, str]]) -> None:
@@ -2792,7 +2489,13 @@ def update_shot(project_id: str, shot_id: str, req: ShotUpdate) -> dict[str, Any
 @app.post("/api/projects/{project_id}/clips/{shot_id}/regenerate")
 def regenerate_clip(project_id: str, shot_id: str, req: PromptUpdate) -> dict[str, str]:
     project_dir(project_id)
-    return run_background(project_id, f"clip_{shot_id}", lambda path: generate_clip_version(path, shot_id, req.prompt))
+    prompt = req.prompt
+    blocks = req.prompt_blocks
+    return run_background(
+        project_id,
+        f"clip_{shot_id}",
+        lambda path, p=prompt, b=blocks: generate_clip_version(path, shot_id, p, b),
+    )
 
 
 @app.post("/api/projects/{project_id}/clips/{shot_id}/poll")
@@ -2820,6 +2523,29 @@ def api_requests(project_id: str, limit: int = 40) -> dict[str, Any]:
     return {"requests": read_api_requests(path, limit=limit)}
 
 
+def media_file_response(file_path: str) -> FileResponse:
+    target = resolve_media_path(file_path)
+    suffix = target.suffix.lower()
+    media_type = "audio/mpeg" if suffix == ".mp3" else "audio/wav" if suffix == ".wav" else None
+    return FileResponse(
+        target,
+        media_type=media_type,
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.head("/media/{file_path:path}")
+def media_head(file_path: str) -> Response:
+    target = resolve_media_path(file_path)
+    return Response(
+        headers={
+            "Content-Length": str(target.stat().st_size),
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "no-cache",
+        }
+    )
+
+
 @app.get("/media/{file_path:path}")
 def media(file_path: str) -> FileResponse:
-    return FileResponse(resolve_media_path(file_path))
+    return media_file_response(file_path)

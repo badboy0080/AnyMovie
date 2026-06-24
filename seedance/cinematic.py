@@ -457,6 +457,31 @@ def _join_sentences(sentences: list[str]) -> str:
     return "；".join(parts) + ("。" if parts else "")
 
 
+def _move_implies_angle(move_id: str, move_prompt: str) -> bool:
+    angle_move_ids = {
+        "low_angle_move",
+        "high_angle_move",
+        "high_lookdown",
+        "low_dolly",
+        "tilt",
+        "dutch_angle",
+    }
+    if move_id in angle_move_ids:
+        return True
+    keywords = ("仰拍", "俯拍", "低机位", "高机位", "俯视", "仰视", "低角度", "高角度")
+    return any(keyword in (move_prompt or "") for keyword in keywords)
+
+
+def _emotion_sentence(emotion_label: str, presets: dict[str, Any]) -> str:
+    label = (emotion_label or "剧情情绪变化").strip()
+    for item in presets.get("camera_emotions", []):
+        if str(item.get("name", "")).strip() == label and item.get("prompt"):
+            return str(item["prompt"]).strip()
+    if label.startswith("服务"):
+        return f"镜头{label}"
+    return f"镜头服务于{label}"
+
+
 def build_enhanced_prompt(
     visual_prompt: str,
     *,
@@ -500,9 +525,11 @@ def build_enhanced_prompt(
         f"采用{contract.get('framing', '中景')}构图",
         f"{move_prompt}",
         f"{contract.get('speed', '缓慢')}节奏",
-        f"{contract.get('angle', '平视')}视角",
-        f"镜头服务于{contract.get('emotion', '剧情情绪变化')}",
     ]
+    move_id = str(contract.get("move_id", ""))
+    if not _move_implies_angle(move_id, move_prompt):
+        camera_sentences.append(f"{contract.get('angle', '平视')}视角")
+    camera_sentences.append(_emotion_sentence(contract.get("emotion", ""), presets))
     if language_prompt:
         camera_sentences.append(language_prompt)
     camera_sentences.append("全镜保持一个主运镜，聚焦动作、情绪、运镜和衔接，沿用参考图中的人物、服装、场景和道具")

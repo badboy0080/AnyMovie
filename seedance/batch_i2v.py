@@ -92,7 +92,7 @@ LOCATION_FALLBACK: dict[str, str] = {
     "L5": "L1",  # 殿试考场缺图 → 暂用紫禁城
 }
 
-REF_TAG_RE = re.compile(r"<(location|role|product)>([A-Z]\d+)</\1>")
+REF_TAG_RE = re.compile(r"<(?:location|role|product)>([RLP]\d+)", re.IGNORECASE)
 VOICE_TAG_RE = re.compile(r"<Voice>(V\d+)</Voice>", re.IGNORECASE)
 SHOT_HEADER_RE = re.compile(r"### (S\d+)（(\d+)秒）")
 VISUAL_RE = re.compile(
@@ -160,7 +160,8 @@ def parse_storyboard_md(path: Path) -> list[Shot]:
         prompt = visual_match.group(1).strip()
         ref_ids = []
         seen = set()
-        for _kind, asset_id in REF_TAG_RE.findall(prompt):
+        for asset_id in REF_TAG_RE.findall(prompt):
+            asset_id = asset_id.upper()
             # R1 为旁白，无参考图，不参与图生视频
             if asset_id == "R1":
                 continue
@@ -303,7 +304,12 @@ def build_request_body(
         )
 
     if clean_audio_refs and not shot.refs:
-        raise RuntimeError("Seedance 2.0 不支持单独传入音频参考；请至少为本镜提供 1 个参考图片或视频。")
+        missing = ", ".join(shot.missing_refs) if shot.missing_refs else "无"
+        raise RuntimeError(
+            "Seedance 2.0 不支持单独传入音频参考；请至少为本镜提供 1 个参考图片或视频。"
+            f"（本镜识别到的参考编号：{', '.join(shot.ref_ids) or '无'}；"
+            f"缺失或未生成的资产：{missing}）"
+        )
 
     if clean_audio_refs:
         for _voice_id, fp in clean_audio_refs:
